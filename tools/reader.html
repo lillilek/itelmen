@@ -3,34 +3,84 @@
 <title>Ительменский язык · Корпус</title>
 <link rel="stylesheet" href="assets/style.css"><link rel="stylesheet" href="assets/site-ui.css"><script src="assets/site-ui.js"></script>
 <body><header id="site-header"><div class="header-inner"><div id="brand"></div>
-<div class="search-row"><label class="sr-only" for="query">Поиск в корпусе</label><input id="query" type="search" placeholder="Слово, глосса или перевод" spellcheck="false"><button id="clear">Очистить</button></div>
+<div class="search-row"><label class="sr-only" for="query">Поиск в корпусе</label><input id="query" type="search" placeholder="Поиск в корпусе" spellcheck="false"><button id="clear">Очистить</button></div>
 <div class="filter-row"><span class="filter-title">Искать в:</span><div id="fields" class="field-options" role="group" aria-label="Поля поиска"></div><button class="small" id="all">Все</button><button class="small" id="none">Снять все</button></div>
-<div class="settings-row"><div class="settings"><label><input type="checkbox" id="marks"> Не учитывать диакритику</label><label><input type="checkbox" id="regex"> Регулярное выражение</label><label><input type="checkbox" id="exact"> Целая глосса</label></div><label class="scope"><span class="sr-only">Текст</span><select id="scope"><option value="">Все тексты</option></select></label></div>
+<div class="settings-row"><div class="settings"><label><input type="checkbox" id="marks"> Не учитывать диакритику</label><label><input type="checkbox" id="regex"> Регулярное выражение</label><label><input type="checkbox" id="exact"> Целая глосса</label></div>
+  <div class="corpus-scopes">
+    <label class="scope"><span class="sr-only">Диалект</span><select id="dialect"><option value="">Все диалекты</option></select></label>
+    <label class="scope"><span class="sr-only">Текст</span><select id="scope"><option value="">Все тексты</option></select></label>
+  </div>
+</div>
 <div class="status-row"><output id="status" aria-live="polite"></output></div></div></header>
-<main><div class="page-intro"><h2>Корпус</h2></div><div class="panel"><details><summary>Отображение и параметры выдачи</summary>
+<main>
+<div class="page-intro corpus-intro-bar">
+  <h2 id="corpus-title">Корпус</h2>
+  <nav aria-label="Примеры корпуса" class="corpus-tabs">
+    <a href="corpus.html" id="all-examples">Все примеры</a>
+    <a href="corpus.html?savedOnly=1" id="saved-examples">Моя подборка <span id="saved-count">0</span></a>
+    <button type="button" id="download" disabled>Скачать выборку TSV</button>
+  </nav>
+</div>
+<p id="collection-empty" class="panel" hidden>Подборка пока пуста. Нажмите «В подборку» под любым примером в корпусе.</p>
+<div class="panel" id="corpus-controls"><details><summary>Отображение и параметры выдачи</summary>
 <label><input id="formsOn" type="checkbox" checked>Морфемы</label>
 <label><input id="glossOn" type="checkbox" checked>Глоссы</label>
 <label><input id="transOn" type="checkbox" checked>Перевод</label><p><label>Вид <select id="mode"><option>Интерлинеар</option><option>KWIC</option></select></label>
 <label>Порядок <select id="sort"><option>Как в тексте</option><option>По заглавию</option><option>Случайный</option></select></label>
 <label>Ключ выборки <input id="seed" value="itelmen" size="9"></label>
-<label><input type="checkbox" id="savedOnly">Только подборка</label>
 <button id="share">Скопировать запрос</button>
-<button id="download">Скачать выдачу TSV</button>
 </p></details>
-<details><summary>Сочетания слов и морфем</summary>
-<p>Условия первого слова выполняются совместно. Диапазон задаёт число слов между совпадениями в одном сегменте. Пунктуация не учитывается.</p>
-<label>Словоформа <input id="aw"></label><label>Лемма <input id="al"></label>
-<label>Часть речи <input id="ap"></label><label>Морфема <input id="af"></label>
-<label>Глоссы по порядку <input id="ag" placeholder="COM * IPFV"></label>
-<small>Разделяйте глоссы пробелом; * пропускает любое число морфем. В остальных полях | задаёт варианты, ! исключает значение.</small>
-<p><label>Второе слово / лемма <input id="second"></label><label>Промежуток от <input id="lo" type="number" min="0" value="0"></label><label>до <input id="hi" type="number" min="0" value="0"></label>
-<select id="order"><option>Следом</option><option>Любой порядок</option></select><select id="role"><option>Обязательно</option><option>Факультативно</option><option>Исключить</option></select></p>
-<label>В переводе также есть <input id="translation"></label>
+<details id="word-search"><summary>Лексико-грамматический поиск</summary>
+  <p>Заполненные поля одного блока относятся к одной словоформе. Пустой блок подходит любому слову. Блоки идут по порядку в пределах одного сегмента.</p>
+  <div id="word-blocks"></div>
+  <div class="word-search-actions">
+    <button id="add-word" type="button">Добавить слово</button>
+    <label>В переводе также есть <input id="translation"></label>
+  </div>
 </details>
-<details><summary>Как искать</summary>Введите IPFV для поиска глоссы. В режиме регулярных выражений ^ обозначает начало поля, $ — конец, вертикальная черта — альтернативы. Нажмите на слово для разбора.</details>
+<template id="word-template">
+  <div class="word-block">
+    <fieldset class="word-distance" hidden>
+      <legend>Слов между блоками</legend>
+      <label>От <input data-gap="min" type="number" min="0" step="1" value="0"></label>
+      <label>До <input data-gap="max" type="number" min="0" step="1" value="0"></label>
+      <small>0–0 — для поиска слов подряд.</small>
+    </fieldset>
+    <fieldset class="word-conditions">
+      <legend></legend>
+      <div class="word-fields">
+        <label>Словоформа <input data-filter="form" spellcheck="false"></label>
+        <label>Лемма <input data-filter="lemma" spellcheck="false"></label>
+        <label>Часть речи <input data-filter="pos" placeholder="v" spellcheck="false"></label>
+        <label>Формы морфем по порядку <input data-filter="morphs" placeholder="k- * -čom" spellcheck="false"></label>
+        <label>Глоссы по порядку <input data-filter="glosses" placeholder="COM * COM" spellcheck="false"></label>
+      </div>
+      <p class="legacy-word" hidden></p>
+      <button class="small remove-word" type="button" hidden>Убрать слово</button>
+    </fieldset>
+  </div>
+</template>
+<details class="corpus-help">
+  <summary>Как искать</summary>
+  <ul>
+    <li><strong>Посмотреть текст целиком.</strong> Выберите его в меню «Все тексты» и оставьте строку поиска пустой.</li>
+    <li><strong>Найти примеры по слову или глоссе.</strong> Введите запрос и отметьте нужные поля в строке «Искать в». Чтобы найти имперфектив, оставьте отмеченной только «Глосса», введите <code>IPFV</code> и включите «Целая глосса».</li>
+    <li><strong>Найти сочетание морфем.</strong> В разделе «Лексико-грамматический поиск» введите формы или глоссы через пробел. Соседние элементы запроса должны идти подряд. Звёздочка допускает любое число морфем между ними, как в <code>IPFV * PRS</code>. Чтобы задать глоссу конкретной морфемы, используйте запись <code>k-:COM</code> в поле форм морфем. Метку или форму с пробелом заключите в двойные кавычки. Символ <code>|</code> задаёт варианты, а <code>!</code> исключает значение.</li>
+    <li><strong>Найти несколько слов.</strong> Нажмите «Добавить слово» и укажите условия для следующего блока. Диапазон 0–0 подходит для поиска слов подряд, 0–2 допускает до двух слов между совпадениями.</li>
+    <li><strong>Сохранить результаты.</strong> Кнопка «Скачать выборку TSV» выгружает всю текущую выдачу с названием текста, номером сегмента, ительменской строкой и переводом. Отдельные примеры можно сохранить кнопкой «В подборку».</li>
+  </ul>
+</details>
 </div><section id="list"></section><button id="more">Показать ещё</button></main><footer></footer>
+<dialog id="entry-dialog" class="corpus-entry-dialog" aria-labelledby="entry-dialog-title">
+  <div class="dialog-heading">
+    <h2 id="entry-dialog-title">Словарная статья</h2>
+    <form method="dialog"><button type="submit" autofocus>Закрыть</button></form>
+  </div>
+  <iframe title="Словарная статья"></iframe>
+</dialog>
 <script type="application/json" id="data">CORPUS_PAYLOAD</script>
 <script type="application/json" id="entry-labels">CORPUS_LINK_LABELS</script>
+<script type="application/json" id="dialect-data">CORPUS_DIALECTS</script>
 <script id="worker" type="text/plain">
 function fold(s,o,ru){
  if(o.rx && !o.marks)return s.normalize('NFC');
@@ -40,43 +90,85 @@ function fold(s,o,ru){
  else t=t.normalize('NFD').replace(/[\u0300\u0301]/gu,'').normalize('NFC');
  return !o.rx&&ru?t.replace(/ё/g,'е'):t;
 }
+function matches(text,condition,o){
+ if(!condition)return true;
+ const value=fold(text,o,false);
+ const options=condition.split('|').map(option=>fold(option.trim(),o,false));
+ return !options.includes('!'+value)
+   && (options.includes(value)||options.every(option=>option.startsWith('!')));
+}
+function sequence(values,pattern,match){
+ if(!pattern)return true;
+ const terms=pattern.match(/(?:[^\s"]|"[^"]*")+/g)||[];
+ let positions=Array.from({length:values.length+1},(_,i)=>i);
+ for(const term of terms){
+   if(!positions.length)return false;
+   const part=term.replaceAll('"','');
+   positions=term==='*'
+     ? Array.from({length:values.length+1-positions[0]},(_,i)=>positions[0]+i)
+     : positions.filter(i=>i<values.length&&match(values[i],part)).map(i=>i+1);
+ }
+ return positions.length>0;
+}
+const glossOf=morph=>morph[1].replace(/^[-=]/,'');
+function matchesWord([form,pos,morphs],condition,o){
+ if(condition.legacy)return matches(form,condition.form,o)||morphs.some(m=>matches(m[2],condition.form,o));
+ return matches(form,condition.form,o)&&matches(pos,condition.pos,o)
+   && (!condition.lemma||morphs.some(m=>matches(m[2],condition.lemma,o)))
+   && sequence(morphs,condition.morphs,(morph,part)=>{
+     const colon=part.indexOf(':');
+     return colon<0 ? matches(morph[0],part,o)
+       : matches(morph[0],part.slice(0,colon),o)&&matches(glossOf(morph),part.slice(colon+1),o);
+   })
+   && sequence(morphs,condition.glosses,(morph,part)=>matches(glossOf(morph),part,o));
+}
+function matchingWords(words,conditions,o){
+ const indices=words.map((word,i)=>word[2].length?i:-1).filter(i=>i>=0);
+ const candidates=conditions.map(condition=>indices.flatMap((index,position)=>
+   matchesWord(words[index],condition,o)?[position]:[]));
+ const inRange=(gap,{min,max})=>gap>=min&&gap<=max;
+ const second=conditions[1];
+ if(second?.legacy){
+   // Обратная совместимость со ссылками на прежний поиск двух слов.
+   const {anyOrder,role}=second.legacy;
+   const accepted=new Set();
+   for(const first of candidates[0]){
+     const next=candidates[1].filter(pos=>pos!==first&&(pos>first||anyOrder)
+       && inRange(Math.abs(pos-first)-1,second));
+     if(role===0&&!next.length||role===2&&next.length)continue;
+     accepted.add(first);
+     for(const pos of next)accepted.add(pos);
+   }
+   return [...accepted].map(position=>indices[position]);
+ }
+ // Прямой проход находит позиции, достижимые из первого блока.
+ for(let i=1;i<candidates.length&&candidates[i-1].length;i++){
+   candidates[i]=candidates[i].filter(next=>candidates[i-1].some(prev=>inRange(next-prev-1,conditions[i])));
+ }
+ if(candidates.some(stage=>!stage.length))return [];
+ // Обратный проход оставляет только позиции из полных цепочек.
+ for(let i=candidates.length-2;i>=0;i--){
+   candidates[i]=candidates[i].filter(prev=>candidates[i+1].some(next=>inRange(next-prev-1,conditions[i+1])));
+ }
+ return [...new Set(candidates.flat())].map(position=>indices[position]);
+}
 onmessage=({data:o})=>{
  try{
  const q=o.q, result=[];
+ const dialectTitles=o.dialectTitles&&new Set(o.dialectTitles);
+ const {words,translation}=o.advanced;
+ const active=words.length>1||['form','lemma','pos','morphs','glosses'].some(key=>words[0][key]);
+ if(words.slice(1).some(({min,max})=>!Number.isSafeInteger(min)||!Number.isSafeInteger(max)||min<0||max<min)){
+   throw new Error('Укажите целые неотрицательные расстояния. «До» должно быть не меньше «От».');
+ }
  const pattern=o.rx&&q?new RegExp(q,'giu'):null;
  for(let i=0;i<o.docs.length;i++){
-  let s=o.docs[i];if(o.t&&o.t!==s.t)continue;
+  const s=o.docs[i];
+  if((o.t&&o.t!==s.t)||(dialectTitles&&!dialectTitles.has(s.t)))continue;
   let hits={};
-  let a=o.advanced;
-  function matches(value,condition){
-    const parts=condition.split('|').map(v=>fold(v.trim(),o,false));
-    const text=fold(value,o,false);
-    return !condition||(!parts.includes('!'+text)&&(!parts.some(v=>!v.startsWith('!'))||parts.includes(text)));
-  }
-  function sequence(morphs,pattern){
-    if(!pattern.trim())return true;
-    const tokens=pattern.trim().split(/\s+/), gs=morphs.map(m=>m[1].replace(/^[-=]/,''));
-    let positions=new Set(Array.from({length:gs.length+1},(_,j)=>j));
-    for(const token of tokens){
-      if(token==='*'){const min=Math.min(...positions);positions=new Set(gs.map((_,j)=>j+1).filter(j=>j>=min).concat([...positions]));}
-      else positions=new Set([...positions].filter(j=>j<gs.length&&matches(gs[j],token)).map(j=>j+1));
-    }return positions.size>0;
-  }
-  if(a.translation&&!fold(s.r,o,true).includes(fold(a.translation,o,true)))continue;
-  const active=Boolean(a.aw||a.al||a.ap||a.af||a.ag||a.second);
-  let accepted=[];
-  if(active){
-    let words=s.w.map((w,j)=>({w,j})).filter(({w})=>w[2].length);
-    for(let x=0;x<words.length;x++){let {w,j}=words[x];
-      if(!matches(w[0],a.aw)||!matches(w[1],a.ap)||!sequence(w[2],a.ag))continue;
-      if(a.al&&!w[2].some(m=>matches(m[2],a.al)))continue;
-      if(a.af&&!w[2].some(m=>matches(m[0],a.af)))continue;
-      let others=a.second?words.filter(({w:v},y)=>{let gap=Math.abs(y-x)-1;return (y>x||a.free)&&gap>=a.lo&&gap<=a.hi&&(matches(v[0],a.second)||v[2].some(m=>matches(m[2],a.second)))}):[];
-      if(a.second&&(a.role===0&&!others.length||a.role===2&&others.length))continue;
-      accepted.push(j,...others.map(o=>o.j));
-    }
-    if(!accepted.length)continue;
-  }
+  if(translation&&!fold(s.r,o,true).includes(fold(translation,o,true)))continue;
+  const accepted=active?matchingWords(s.w,words,o):[];
+  if(active&&!accepted.length)continue;
   function check(key,field,raw,ru=false){
    if(!o.fields.includes(field)||!q)return;
    let str='',map=[];for(const x of raw.normalize('NFC').matchAll(/\P{M}\p{M}*|\p{M}/gu)){const f=fold(x[0],o,ru);str+=f;for(let j=0;j<f.length;j++)map.push([x.index,x.index+x[0].length])}
@@ -91,7 +183,7 @@ onmessage=({data:o})=>{
   const linkedWords=[];
   if(o.entry)s.w.forEach((w,j)=>{if(w[2].some(m=>m[3].includes(o.entry)))linkedWords.push(j)});
   if(o.entry&&!linkedWords.length)continue;
-  if(o.fields.length&&(!q||Object.keys(hits).length)){
+  if(q?Object.keys(hits).length:(o.fields.length||active||translation)){
     for(const j of accepted)hits['w'+j]=[[0,s.w[j][0].length]];
     for(const j of linkedWords)hits['w'+j]=[[0,s.w[j][0].length]];
     result.push([i,hits]);
@@ -103,19 +195,126 @@ onmessage=({data:o})=>{
 </script><script>
 const el=id=>document.getElementById(id), docs=JSON.parse(el('data').textContent);
 const entryLabels=JSON.parse(el('entry-labels').textContent);
+const {labels:dialectLabels,groups:dialectGroups,texts:dialectsByTitle}=JSON.parse(el('dialect-data').textContent);
 const params=new URLSearchParams(location.search);
+const collectionMode=params.get('savedOnly')==='1';
 const layout=document.createElement('style');document.head.append(layout);
 function setLayers(){layout.textContent=(el('formsOn').checked?'':'.m>span{display:none}')+(el('glossOn').checked?'':'.m>small{display:none}')+(el('transOn').checked?'':'article>p{display:none}')}
 el('brand').outerHTML=SiteUI.brand('corpus');SiteUI.footer('corpus');SiteUI.observe();
-SiteUI.keyboard(el('query'),['aw','al','af','ag','second','translation'].map(el));
-const saved=new Set(JSON.parse(localStorage.getItem('itl-examples')||'[]'));
+const watchKeyboard=SiteUI.keyboard(el('query'),[el('translation')]);
+const wordBlocks=el('word-blocks');
+const legacyKeys={form:'aw',lemma:'al',pos:'ap',morphs:'af',glosses:'ag'};
+const wordInputs=block=>[...block.querySelectorAll('[data-filter]')];
+function clearLegacy(block){
+ delete block.dataset.legacy;
+ block.querySelector('.legacy-word').hidden=true;
+}
+function addWord(word={}){
+ const block=el('word-template').content.firstElementChild.cloneNode(true);
+ for(const input of wordInputs(block)){
+   const value=word[input.dataset.filter];
+   if(typeof value==='string')input.value=value;
+ }
+ for(const input of block.querySelectorAll('[data-gap]')){
+   input.value=word[input.dataset.gap]??0;
+ }
+ if(word.legacy){
+   const legacy={anyOrder:word.legacy.anyOrder===true,role:Number(word.legacy.role)};
+   block.dataset.legacy=JSON.stringify(legacy);
+   const info=block.querySelector('.legacy-word');
+   info.textContent='Из прежнего запроса: словоформа или лемма, '
+     +(legacy.anyOrder?'любой порядок':'следом')+', '
+     +(['обязательно','факультативно','исключить'][legacy.role]||'обязательно')+'.';
+   info.hidden=false;
+ }
+ watchKeyboard(wordInputs(block));
+ wordBlocks.append(block);
+ return block;
+}
+function updateWordBlocks(){
+ [...wordBlocks.children].forEach((block,i,blocks)=>{
+   block.querySelector('.word-conditions legend').textContent='Слово '+(i+1);
+   block.querySelector('.word-distance').hidden=i===0;
+   const remove=block.querySelector('.remove-word');
+   remove.hidden=blocks.length===1;
+   remove.setAttribute('aria-label','Убрать слово '+(i+1));
+ });
+}
+function initialWords(){
+ try {
+   const saved=JSON.parse(params.get('words'));
+   if(Array.isArray(saved)&&saved.length&&saved.every(word=>word&&typeof word==='object')){
+     return saved.map((word,i)=>({...word,legacy:saved.length===2&&i===1?word.legacy:null}));
+   }
+ }catch(e){}
+ const words=[Object.fromEntries(Object.entries(legacyKeys).map(([key,id])=>[key,params.get(id)||'']))];
+ if(/\s/.test(words[0].morphs))words[0].morphs='"'+words[0].morphs.trim()+'"';
+ if(params.get('second')){
+   words.push({form:params.get('second'),min:params.get('lo')||0,max:params.get('hi')||0,
+     legacy:{anyOrder:params.get('order')==='Любой порядок',role:['Обязательно','Факультативно','Исключить'].indexOf(params.get('role'))}});
+   if(words[1].legacy.role<0)words[1].legacy.role=0;
+ }
+ return words;
+}
+function readWords(){
+ return [...wordBlocks.children].map((block,i)=>{
+   const word=Object.fromEntries(wordInputs(block).map(input=>[input.dataset.filter,input.value.trim()]));
+   if(i>0)for(const input of block.querySelectorAll('[data-gap]')){
+     word[input.dataset.gap]=input.validity.badInput?NaN:Number(input.value);
+   }
+   if(block.dataset.legacy)word.legacy=JSON.parse(block.dataset.legacy);
+   return word;
+ });
+}
+const words=initialWords();
+for(const word of words)addWord(word);
+updateWordBlocks();
+if(words.length>1||Object.keys(legacyKeys).some(key=>words[0][key])||params.get('translation'))el('word-search').open=true;
+el('add-word').onclick=()=>{
+ for(const block of wordBlocks.children)clearLegacy(block);
+ const block=addWord();
+ updateWordBlocks();
+ wordInputs(block)[0].focus();
+ run();
+};
+wordBlocks.addEventListener('input',event=>{
+ if(event.target.matches('[data-filter]'))clearLegacy(event.target.closest('.word-block'));
+});
+wordBlocks.addEventListener('click',event=>{
+ const button=event.target.closest('.remove-word');
+ if(!button)return;
+ const block=button.closest('.word-block');
+ const next=block.nextElementSibling||block.previousElementSibling;
+ block.remove();
+ if(wordBlocks.children.length===1)clearLegacy(next);
+ updateWordBlocks();
+ wordInputs(next)[0].focus();
+ run();
+});
+const savedKey='itl-examples';
+function readSaved(){
+ try {
+   const ids=JSON.parse(localStorage.getItem(savedKey)||'[]');
+   return new Set(Array.isArray(ids)?ids:[]);
+ } catch {return new Set();}
+}
+let saved=readSaved();
+const corpusIds=new Set(docs.map(segment=>segment.id));
+function updateCollection(){
+ const count=[...saved].filter(id=>corpusIds.has(id)).length;
+ el('saved-count').textContent=count;
+ el('collection-empty').hidden=!(collectionMode&&count===0);
+}
+el(collectionMode?'saved-examples':'all-examples').setAttribute('aria-current','page');
+if(collectionMode)el('corpus-title').textContent='Моя подборка';
+updateCollection();
 function sortKey(id){let h=2166136261;for(const c of el('seed').value+id)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0}
 if(params.has('embed'))document.body.classList.add('embed');
 if(location.hash==='#glossary')location.replace('glossary.html');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark=(text,spans=[])=>{let s=text.normalize('NFC'),i=0,out='';for(const [a,b] of spans){out+=esc(s.slice(i,a))+'<mark>'+esc(s.slice(a,b))+'</mark>';i=b}return out+esc(s.slice(i))};
 function dictionaryLinks(lemma,ids){
- const link=(id,label)=>'<a href="index.html#'+encodeURIComponent(id)+'">'+label+'</a>';
+ const link=(id,label)=>'<a data-dictionary-entry href="dictionary.html#'+encodeURIComponent(id)+'">'+label+'</a>';
  if(ids.length===0)return lemma;
  if(ids.length===1)return link(ids[0],lemma);
  const labels=ids.map(id=>entryLabels[id]);
@@ -128,7 +327,20 @@ function dictionaryLinks(lemma,ids){
 }
 const labels={w:'Словоформа',l:'Лемма',f:'Морфема',g:'Глосса',p:'Часть речи',r:'Перевод',s:'Строка'};
 el('fields').insertAdjacentHTML('beforeend',Object.entries(labels).map(([k,v])=>'<label><input type="checkbox" checked value="'+k+'">'+v+'</label>').join(''));
-for(const t of new Set(docs.map(s=>s.t)))el('scope').add(new Option(t,t));
+const textTitles=[...new Set(docs.map(segment=>segment.t))];
+const dialect=el('dialect'), scope=el('scope');
+const titlesForDialect=key=>textTitles.filter(title=>(dialectGroups[key]||[key]).includes(dialectsByTitle[title]));
+for(const [key,label] of Object.entries(dialectLabels)){
+ if(titlesForDialect(key).length)dialect.add(new Option(label,key));
+}
+function titlesInDialect(){
+ return dialect.value?titlesForDialect(dialect.value):textTitles;
+}
+function updateTextChoices(preferred=scope.value){
+ const titles=titlesInDialect();
+ scope.replaceChildren(new Option('Все тексты',''),...titles.map(title=>new Option(title,title)));
+ if(titles.includes(preferred))scope.value=preferred;
+}
 const blob=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}));
 let worker,timer,generation=0,found=[],shown=0;
 function article(i,hits){
@@ -140,45 +352,114 @@ function article(i,hits){
  const words=s.w.map(([wf,pos,m],j)=>{
  const ranges=(hits['w'+j]||[]).slice();
  for(const [a,b] of hits.s||[]){const x=Math.max(0,a-offset),y=Math.min(wf.length,b-offset);if(y>x&&!ranges.length)ranges.push([x,y])}offset+=wf.length+1;
+ const form='<b class="word-form">'+mark(wf,ranges)+'</b>';
+ if(!pos&&!m.length)return '<span class="word">'+form+'</span>';
  const analysis=m.map(([f,g,l,ids],k)=>{
    const lemma=mark(l,hits['l'+j+'.'+k]);
    return ids.length?dictionaryLinks(lemma||esc(f),ids):lemma;
  }).filter(Boolean).join(' · ');
  const parts=m.map(([f,g],k)=>'<span class="m"><span>'+mark(f,hits['f'+j+'.'+k])+'</span><small>'+mark(g,hits['g'+j+'.'+k])+'</small></span>').join('');
  const show=hits['p'+j]||m.some((_,k)=>hits['l'+j+'.'+k]);
- return '<span class="word"><details '+(show?'open':'')+'><summary><b>'+mark(wf,ranges)+'</b></summary><span class="details">'+analysis+' '+mark(pos,hits['p'+j])+'</span></details><span class="parts">'+parts+'</span></span>'
+ return '<span class="word"><details '+(show?'open':'')+'><summary>'+form+'</summary><span class="details">'+analysis+' '+mark(pos,hits['p'+j])+'</span></details><span class="parts">'+parts+'</span></span>'
  }).join('');
- return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a><div class="line">'+words+'</div><p>'+mark(s.r,hits.r)+'</p><div class="actions"><button data-copy="'+i+'">Скопировать пример</button><button data-context="'+i+'">Контекст</button><button data-save="'+i+'">'+(saved.has(s.id)?'Убрать из подборки':'В подборку')+'</button></div></article>'
+ return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a><div class="line">'+words+'</div><p>'+mark(s.r,hits.r)+'</p><div class="actions"><button data-copy="'+i+'">Скопировать пример</button><button data-context="'+i+'">Контекст</button><button data-save="'+i+'" aria-pressed="'+saved.has(s.id)+'">'+(saved.has(s.id)?'Убрать из подборки':'В подборку')+'</button></div></article>'
 }
 function append(){let last=shown?docs[found[shown-1][0]]:null;for(const [i,h] of found.slice(shown,shown+30)){let s=docs[i];if(!last||s.t!==last.t)el('list').insertAdjacentHTML('beforeend','<h2 class="results-title">'+esc(s.t)+'</h2>');el('list').insertAdjacentHTML('beforeend',article(i,h));last=s;shown++}el('more').hidden=shown>=found.length}
 function run(){
  setLayers();
- const gen=++generation;worker?.terminate();clearTimeout(timer);el('more').hidden=true;el('status').textContent='Поиск…';
+ const gen=++generation;worker?.terminate();clearTimeout(timer);el('more').hidden=true;el('download').disabled=true;el('status').textContent='Поиск…';
  worker=new Worker(blob);
  worker.onmessage=({data})=>{if(gen!==generation)return;clearTimeout(timer);worker.terminate();found=data.result||[];
- if(el('savedOnly').checked)found=found.filter(([i])=>saved.has(docs[i].id));
+ if(collectionMode)found=found.filter(([i])=>saved.has(docs[i].id));
  if(el('sort').selectedIndex===1)found.sort(([i],[j])=>docs[i].t.localeCompare(docs[j].t,'ru'));
  if(el('sort').selectedIndex===2)found.sort(([i],[j])=>sortKey(docs[i].id)-sortKey(docs[j].id));
- shown=0;el('list').replaceChildren();el('status').textContent=data.error?'Ошибка запроса: '+data.error:'Найдено сегментов: '+found.length;append();
+ shown=0;el('list').replaceChildren();el('status').textContent=data.error?'Ошибка запроса: '+data.error:'Найдено сегментов: '+found.length;el('download').disabled=!found.length;append();
  const id=location.hash.slice(1);if(id&&docs.some(s=>s.id===id)&&!el('query').value){while(!el(id)&&shown<found.length)append();el(id)?.scrollIntoView()}};
  timer=setTimeout(()=>{worker.terminate();el('list').replaceChildren();el('status').textContent='Поиск остановлен. Упростите выражение.'},4000);
- const advanced=Object.fromEntries(['aw','al','ap','af','ag','second','translation'].map(id=>[id,el(id).value.trim()]));
- Object.assign(advanced,{free:!!el('order').selectedIndex,role:el('role').selectedIndex,lo:+el('lo').value,hi:+el('hi').value});
- worker.postMessage({docs,advanced,entry:params.get('entry'),q:el('query').value.trim(),fields:[...document.querySelectorAll('#fields input:checked')].map(x=>x.value),rx:el('regex').checked,marks:el('marks').checked,exact:el('exact').checked,t:el('scope').value})
+ const advanced={words:readWords(),translation:el('translation').value.trim()};
+ worker.postMessage({docs,advanced,entry:params.get('entry'),q:el('query').value.trim(),fields:[...document.querySelectorAll('#fields input:checked')].map(x=>x.value),rx:el('regex').checked,marks:el('marks').checked,exact:el('exact').checked,t:scope.value,dialectTitles:dialect.value?titlesInDialect():null})
 }
-el('list').onclick=async e=>{let b=e.target.closest('button');if(!b)return;
- if(b.dataset.save!==undefined){let id=docs[Number(b.dataset.save)].id;if(saved.has(id))saved.delete(id);else saved.add(id);localStorage.setItem('itl-examples',JSON.stringify([...saved]));if(el('savedOnly').checked)run();else b.textContent=saved.has(id)?'Убрать из подборки':'В подборку';return}
+function updateSaveButton(button){
+ const selected=saved.has(docs[Number(button.dataset.save)].id);
+ button.setAttribute('aria-pressed',String(selected));
+ button.textContent=selected?'Убрать из подборки':'В подборку';
+}
+window.addEventListener('storage',event=>{
+ if(event.key!==savedKey)return;
+ saved=readSaved();
+ updateCollection();
+ if(collectionMode)run();
+ else el('list').querySelectorAll('[data-save]').forEach(updateSaveButton);
+});
+const entryDialog=el('entry-dialog'), entryFrame=entryDialog.querySelector('iframe');
+let entryLink;
+entryDialog.addEventListener('close',()=>{
+ if(entryDialog.open)return;
+ entryFrame.removeAttribute('src');
+ entryLink?.focus({preventScroll:true});
+});
+entryFrame.addEventListener('load',()=>{
+ entryFrame.contentDocument?.addEventListener('keydown',event=>{
+   if(event.key==='Escape'&&entryDialog.open){
+     event.preventDefault();
+     entryDialog.close();
+   }
+ });
+});
+el('list').onclick=async e=>{
+ const link=e.target.closest('a[data-dictionary-entry]');
+ if(link&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey&&e.button===0){
+   e.preventDefault();
+   const url=new URL(link.href);
+   url.searchParams.set('entryView','1');
+   entryLink=link;
+   entryFrame.src=url.href;
+   entryDialog.showModal();
+   return;
+ }
+ let b=e.target.closest('button');if(!b)return;
+ if(b.dataset.save!==undefined){
+   const id=docs[Number(b.dataset.save)].id;
+   if(saved.has(id))saved.delete(id);else saved.add(id);
+   localStorage.setItem(savedKey,JSON.stringify([...saved]));
+   updateCollection();
+   if(collectionMode)run();else updateSaveButton(b);
+   return;
+ }
  let i=Number(b.dataset.copy??b.dataset.context),s=docs[i];
  if(b.dataset.copy!==undefined){const parts=(k)=>s.w.map(w=>w[2].map(m=>m[k]).join('')).join(' ');await navigator.clipboard.writeText([s.w.map(w=>w[0]).join(' '),parts(0),parts(1),s.r,location.href.split('#')[0]+'#'+s.id].join('\n'));b.textContent='Скопировано'}
- else if(params.has('entry')){window.open('corpus.html#'+s.id,'_blank','noopener')}
+ else if(params.has('entry')||collectionMode){window.open('corpus.html#'+s.id,'_blank','noopener')}
  else {el('query').value='';el('scope').value=s.t;location.hash=s.id;run()}
 };
-el('more').onclick=append;el('clear').onclick=()=>{for(const id of ['query','aw','al','ap','af','ag','second','translation'])el(id).value='';run()};
+el('more').onclick=append;
+el('clear').onclick=()=>{
+ el('query').value='';
+ el('translation').value='';
+ wordBlocks.replaceChildren();
+ addWord();
+ updateWordBlocks();
+ run();
+};
 el('download').onclick=()=>{const tsv=[['Текст','Сегмент','Слова','Перевод'],...found.map(([i])=>{let s=docs[i];return [s.t,s.n,s.w.map(w=>w[0]).join(' '),s.r]})].map(row=>row.map(v=>v.replace(/[\t\r\n]/g,' ')).join('\t')).join('\n');let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([tsv],{type:'text/tab-separated-values;charset=utf-8'}));link.download='itelmen.tsv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 for(let id of ['all','none'])el(id).onclick=()=>{document.querySelectorAll('#fields input').forEach(x=>x.checked=id==='all');run()};
-const controls=[...document.querySelectorAll('.panel input[id],.panel select,#site-header input[id],#site-header select')];
+const controls=[...document.querySelectorAll('#corpus-controls input[id],#corpus-controls select[id],#site-header input[id],#site-header select[id]')];
 for(const c of controls)if(params.has(c.id)){if(c.type==='checkbox')c.checked=params.get(c.id)==='1';else c.value=params.get(c.id)}
+if(dialect.selectedIndex<0)dialect.value='';
+updateTextChoices(params.get('scope'));
 if(params.has('fields'))for(const c of document.querySelectorAll('#fields input'))c.checked=params.get('fields').split(',').includes(c.value);
-el('share').onclick=async()=>{let u=new URL(location.href);for(const c of controls)u.searchParams.set(c.id,c.type==='checkbox'?Number(c.checked):c.value);u.searchParams.set('fields',[...document.querySelectorAll('#fields input:checked')].map(c=>c.value).join(','));await navigator.clipboard.writeText(u.href);el('share').textContent='Ссылка скопирована'};
-document.querySelector('.panel').oninput=run;el('site-header').oninput=run;window.onhashchange=run;run();
+el('share').onclick=async()=>{
+ const url=new URL(location.href);
+ for(const key of [...Object.values(legacyKeys),'second','lo','hi','order','role'])url.searchParams.delete(key);
+ for(const c of controls)url.searchParams.set(c.id,c.type==='checkbox'?Number(c.checked):c.value);
+ url.searchParams.set('fields',[...document.querySelectorAll('#fields input:checked')].map(c=>c.value).join(','));
+ url.searchParams.set('words',JSON.stringify(readWords()));
+ await navigator.clipboard.writeText(url.href);
+ el('share').textContent='Ссылка скопирована';
+};
+el('corpus-controls').oninput=run;
+el('site-header').oninput=event=>{
+ if(event.target===dialect)updateTextChoices();
+ run();
+};
+window.onhashchange=run;run();
 </script></html>

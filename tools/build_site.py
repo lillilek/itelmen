@@ -3,21 +3,47 @@ from pathlib import Path
 import csv,json,shutil,re,argparse
 from build_reader import build,transliterate,FORM_FIELDS
 
+PAGES = {
+    'home.html': 'index.html',
+    'dictionary.html': 'dictionary.html',
+    'glossary.html': 'glossary.html',
+    'texts.html': 'texts.html',
+    'texts-data.json': 'data/texts.json',
+    'text-dialects.json': 'data/text-dialects.json',
+    'home.css': 'assets/home.css',
+    'see-app.js': 'assets/app.js',
+    'dict-shared.js': 'assets/shared.js',
+    'site-ui.js': 'assets/site-ui.js',
+    'site-ui.css': 'assets/site-ui.css',
+    'glossary.js': 'assets/glossary.js',
+    'texts.js': 'assets/texts.js',
+}
+
+
+def copy_templates(out):
+    work = Path(__file__).resolve().parent
+    (out / 'assets').mkdir(parents=True, exist_ok=True)
+    (out / 'data').mkdir(exist_ok=True)
+    for source, target in PAGES.items():
+        shutil.copy2(work / source, out / target)
+
+
+def write_dictionary_search(source, target):
+    text = source.read_text(encoding='utf8')
+    start = text.index('const DICT_FIELDS = ') + len('const DICT_FIELDS = ')
+    end = text.index(';', start)
+    fields = json.loads(text[start:end])
+    fields.append(dict(id='lat', label='латиница', keys=[field+' (латиница)' for field in FORM_FIELDS],
+                       word=True, default=True))
+    target.write_text(text[:start]+json.dumps(fields, ensure_ascii=False)+text[end:], encoding='utf8')
+
+
 def package(root,out,dictionary):
     work=Path(__file__).resolve().parent
     (out/'data').mkdir(parents=True,exist_ok=True)
     shutil.copytree(root/'assets',out/'assets',dirs_exist_ok=True)
-    for src,dst in [('dictionary.html','index.html'),('glossary.html','glossary.html'),('see-app.js','assets/app.js'),('dict-shared.js','assets/shared.js'),('site-ui.js','assets/site-ui.js'),('site-ui.css','assets/site-ui.css'),('glossary.js','assets/glossary.js')]:
-        shutil.copy2(work/src,out/dst)
-    p=out/'assets/search.js'
-    s=p.read_text(encoding='utf8')
-    start=s.index('const DICT_FIELDS = ')+len('const DICT_FIELDS = ')
-    end=s.index(';',start)
-    fields=[f for f in json.loads(s[start:end]) if f['id'] in {'f'+str(i) for i in range(10)}]
-    fields.append(dict(id='lat',label='латиница',keys=[x+' (латиница)' for x in FORM_FIELDS],word=True,default=True))
-    p.write_text(s[:start]+json.dumps(fields,ensure_ascii=False)+s[end:],encoding='utf8')
-    with (out/'assets/style.css').open('a',encoding='utf8') as f:
-        f.write('\nbody{color:#172f4a;background:#edf6ff}#site-header{background:#e0efff;color:#172f4a}a,.lemma{color:#165888}dialog{max-width:min(52rem,96vw)}')
+    copy_templates(out)
+    write_dictionary_search(root / 'assets/search.js', out / 'assets/search.js')
     rules=work/'reader-rules.json'
     mapping=dict(sorted(json.loads(rules.read_text(encoding='utf8')).items(),key=lambda kv:-len(kv[0])))
     with dictionary.open(encoding='utf-8-sig',newline='') as f:

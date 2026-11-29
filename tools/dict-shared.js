@@ -7,9 +7,9 @@ function mount(mode){
  const spec=ItelmenSearch.fields(mode);
  $('site-header').innerHTML=`<div class="header-inner">
  ${SiteUI.brand(mode)}
- <div class="search-row"><label class="sr-only" for="query">Поиск по выбранным столбцам</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="Поиск слова или значения"><button id="clear" type="button">Очистить</button></div>
+ <div class="search-row"><label class="sr-only" for="query">Поиск по выбранным столбцам</label><input id="query" type="search" autocomplete="off" spellcheck="false" placeholder="Поиск по словарю"><button id="clear" type="button">Очистить</button></div>
  <div class="filter-row"><span class="filter-title" id="field-label">Искать в:</span><div class="field-options" role="group" aria-labelledby="field-label">${spec.map(f=>`<label><input class="search-field" type="checkbox" value="${f.id}" ${f.default?'checked':''}> ${f.label}</label>`).join('')}</div><button class="small" id="select-all" type="button">Все</button><button class="small" id="select-none" type="button">Снять все</button></div>
- <div class="settings-row"><div class="settings"><label title="á = a, š = s; й и и остаются разными. Отображаемый текст не меняется."><input id="ignore-marks" type="checkbox"> Не учитывать диакритику</label><label><input id="regex" type="checkbox"> Регулярное выражение</label><button class="help-button" id="open-help" type="button" aria-haspopup="dialog" aria-label="Подсказки по поиску и регулярным выражениям">?</button></div><label class="scope"><span class="sr-only">Фильтр по тексту</span><select id="file-filter" ${mode==='dictionary'?'disabled aria-label="Область словаря"':''}><option value="*">${mode==='dictionary'?'Все записи словаря':'Все тексты'}</option></select></label></div>
+ <div class="settings-row"><div class="settings"><label title="á = a, š = s; й и и остаются разными. Отображаемый текст не меняется."><input id="ignore-marks" type="checkbox"> Не учитывать диакритику</label><label><input id="regex" type="checkbox"> Регулярное выражение</label><button class="help-button" id="open-help" type="button" aria-haspopup="dialog" aria-label="Подсказки по поиску и регулярным выражениям">?</button></div><label class="scope" ${mode==='dictionary'?'hidden':''}><span class="sr-only">Фильтр по тексту</span><select id="file-filter"><option value="*">Все тексты</option></select></label></div>
  <div class="status-row"><span id="status" role="status" aria-live="polite">Загрузка…</span><a id="download" href="${mode==='dictionary'?'data/Itelmen_dict.csv':'data/corpus.json'}" download>Скачать ${mode==='dictionary'?'CSV':'корпус'}</a></div></div>`;
  SiteUI.keyboard($('query'));SiteUI.footer(mode);
  $('search-help').innerHTML=`<div class="dialog-heading"><h2>Поиск и регулярные выражения</h2><button id="close-help" type="button" aria-label="Закрыть подсказки">Закрыть</button></div>
@@ -36,7 +36,7 @@ class SearchClient{
   return new Promise((resolve,reject)=>{
    this.pending={id,resolve,reject,query,options};
    if(!this.worker){
-    this.ready=false;this.worker=new Worker('assets/search-worker.js?v=20261017');
+    this.ready=false;this.worker=new Worker('assets/search-worker.js?v=filters');
     this.worker.onmessage=({data})=>{
      if(data.type==='ready'){this.ready=true;this.dispatch();return;}
      if(data.type==='initError'){this.fail(new Error(data.error));return;}
