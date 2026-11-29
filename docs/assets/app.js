@@ -35,18 +35,19 @@ const groups=[
  ['инфинитив','множественное число','общее число']
 ];
 const labels=['слово','грамматика','значение','формы','см.'];
+const lexicalFields=new Set(['фонетический вариант','северный диалектный вариант',...groups[3]]);
 function seeAlso(row){
  const items=(row['см. (id или форма)']||'').split(';').map(v=>v.trim()).filter(Boolean);
  if(!items.length)return '';
  return 'См. '+items.map(item=>{
    const target=byId.get(item);
-   return target ? '<a href="#'+encodeURIComponent(item)+'">'+esc(target['слово'])+'</a>' : esc(item);
+   return target ? '<a lang="itl" href="#'+encodeURIComponent(item)+'">'+esc(target['слово'])+'</a>' : esc(item);
  }).join(', ');
 }
 function cells(row,showHeadword=true){
  return [...groups.map((keys,i)=>keys.filter(k=>showHeadword||k!=='слово')
-   .map(k=>field(rvalue(row,k),k,k==='слово'?'lemma':'')).join('')
-   +(i===0?field(row['слово (латиница)'],'латиница')+examples(row):'')),seeAlso(row)];
+   .map(k=>field(rvalue(row,k),k,k==='слово'?'lemma':lexicalFields.has(k)?'lexical-form':'')).join('')
+   +(i===0?field(row['слово (латиница)'],'латиница','lexical-form')+examples(row):'')),seeAlso(row)];
 }
 function rvalue(row,key){return row[key]}
 function rowHTML(row){

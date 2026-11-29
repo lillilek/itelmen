@@ -8,6 +8,7 @@
 <div class="settings-row"><div class="settings"><label><input type="checkbox" id="marks"> Не учитывать диакритику</label><label><input type="checkbox" id="regex"> Регулярное выражение</label><label><input type="checkbox" id="exact"> Целая глосса</label></div>
   <div class="corpus-scopes">
     <label class="scope"><span class="sr-only">Диалект</span><select id="dialect"><option value="">Все диалекты</option></select></label>
+    <label class="scope" id="subdialect-scope" hidden><span class="sr-only">Подгруппа текстов южного диалекта</span><select id="subdialect"></select></label>
     <label class="scope"><span class="sr-only">Текст</span><select id="scope"><option value="">Все тексты</option></select></label>
   </div>
 </div>
@@ -84,10 +85,14 @@
   "labels": {
     "south": "Южный диалект",
     "napana": "Южный диалект, напанский говор",
+    "orlova": "Южный диалект",
     "sedanka": "Седанкинский (северный) диалект"
   },
   "groups": {
-    "south": ["south", "napana"]
+    "south": {
+      "orlova": "Записи Е. П. Орловой",
+      "napana": "Напанский говор"
+    }
   },
   "texts": {
     "Təlwal": "sedanka",
@@ -99,7 +104,7 @@
     "Manke Napəna iənsjalgetačen Samzatke.": "napana",
     "Manke mizgin isxeʔn әnskqzonen neʔnʔan sonʲlʲes": "napana",
     "Samanaket": "napana",
-    "Ememqut ƚitizin k’esxčom": "south"
+    "Ememqut ƚitizin k’esxčom": "orlova"
   }
 }
 </script>
@@ -350,13 +355,27 @@ function dictionaryLinks(lemma,ids){
 const labels={w:'Словоформа',l:'Лемма',f:'Морфема',g:'Глосса',p:'Часть речи',r:'Перевод',s:'Строка'};
 el('fields').insertAdjacentHTML('beforeend',Object.entries(labels).map(([k,v])=>'<label><input type="checkbox" checked value="'+k+'">'+v+'</label>').join(''));
 const textTitles=[...new Set(docs.map(segment=>segment.t))];
-const dialect=el('dialect'), scope=el('scope');
-const titlesForDialect=key=>textTitles.filter(title=>(dialectGroups[key]||[key]).includes(dialectsByTitle[title]));
+const dialect=el('dialect'), subdialect=el('subdialect'), scope=el('scope');
+const parentBySubdialect=new Map(Object.entries(dialectGroups).flatMap(([parent,children])=>
+ Object.keys(children).map(key=>[key,parent])));
+function titlesForDialect(key){
+ return textTitles.filter(title=>{
+   const group=dialectsByTitle[title];
+   return group===key||parentBySubdialect.get(group)===key;
+ });
+}
 for(const [key,label] of Object.entries(dialectLabels)){
- if(titlesForDialect(key).length)dialect.add(new Option(label,key));
+ if(!parentBySubdialect.has(key)&&titlesForDialect(key).length)dialect.add(new Option(label,key));
+}
+function updateSubdialectChoices(preferred=''){
+ const children=Object.entries(dialectGroups[dialect.value]||{})
+   .filter(([key])=>titlesForDialect(key).length);
+ el('subdialect-scope').hidden=!children.length;
+ subdialect.replaceChildren(new Option('Все южные тексты',''),...children.map(([key,label])=>new Option(label,key)));
+ if(children.some(([key])=>key===preferred))subdialect.value=preferred;
 }
 function titlesInDialect(){
- return dialect.value?titlesForDialect(dialect.value):textTitles;
+ return dialect.value?titlesForDialect(subdialect.value||dialect.value):textTitles;
 }
 function updateTextChoices(preferred=scope.value){
  const titles=titlesInDialect();
@@ -369,7 +388,7 @@ function article(i,hits){
  const s=docs[i];let offset=0;
  if(el('mode').selectedIndex===1){
    const positions=s.w.map((_,j)=>j).filter(j=>Object.keys(hits).some(k=>new RegExp('^[wplgf]'+j+'(?:\\.|$)').test(k)));
-   if(positions.length)return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a>'+positions.map(j=>'<p>'+esc(s.w.slice(Math.max(0,j-6),j).map(w=>w[0]).join(' '))+' <mark>'+esc(s.w[j][0])+'</mark> '+esc(s.w.slice(j+1,j+7).map(w=>w[0]).join(' '))+'</p>').join('')+'<p>'+esc(s.r)+'</p></article>';
+   if(positions.length)return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a>'+positions.map(j=>'<p lang="itl">'+esc(s.w.slice(Math.max(0,j-6),j).map(w=>w[0]).join(' '))+' <mark>'+esc(s.w[j][0])+'</mark> '+esc(s.w.slice(j+1,j+7).map(w=>w[0]).join(' '))+'</p>').join('')+'<p>'+esc(s.r)+'</p></article>';
  }
  const words=s.w.map(([wf,pos,m],j)=>{
  const ranges=(hits['w'+j]||[]).slice();
@@ -380,9 +399,9 @@ function article(i,hits){
    const lemma=mark(l,hits['l'+j+'.'+k]);
    return ids.length?dictionaryLinks(lemma||esc(f),ids):lemma;
  }).filter(Boolean).join(' · ');
- const parts=m.map(([f,g],k)=>'<span class="m"><span>'+mark(f,hits['f'+j+'.'+k])+'</span><small>'+mark(g,hits['g'+j+'.'+k])+'</small></span>').join('');
+ const parts=m.map(([f,g],k)=>'<span class="m"><span lang="itl">'+mark(f,hits['f'+j+'.'+k])+'</span><small>'+mark(g,hits['g'+j+'.'+k])+'</small></span>').join('');
  const show=hits['p'+j]||m.some((_,k)=>hits['l'+j+'.'+k]);
- return '<span class="word"><details '+(show?'open':'')+'><summary>'+form+'</summary><span class="details">'+analysis+' '+mark(pos,hits['p'+j])+'</span></details><span class="parts">'+parts+'</span></span>'
+ return '<span class="word"><details '+(show?'open':'')+'><summary>'+form+'</summary><span class="details"><span lang="itl">'+analysis+'</span> '+mark(pos,hits['p'+j])+'</span></details><span class="parts">'+parts+'</span></span>'
  }).join('');
  return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a><div class="line">'+words+'</div><p>'+mark(s.r,hits.r)+'</p><div class="actions"><button data-copy="'+i+'">Скопировать пример</button><button data-context="'+i+'">Контекст</button><button data-save="'+i+'" aria-pressed="'+saved.has(s.id)+'">'+(saved.has(s.id)?'Убрать из подборки':'В подборку')+'</button></div></article>'
 }
@@ -465,8 +484,12 @@ el('clear').onclick=()=>{
 el('download').onclick=()=>{const tsv=[['Текст','Сегмент','Слова','Перевод'],...found.map(([i])=>{let s=docs[i];return [s.t,s.n,s.w.map(w=>w[0]).join(' '),s.r]})].map(row=>row.map(v=>v.replace(/[\t\r\n]/g,' ')).join('\t')).join('\n');let link=document.createElement('a');link.href=URL.createObjectURL(new Blob([tsv],{type:'text/tab-separated-values;charset=utf-8'}));link.download='itelmen.tsv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)};
 for(let id of ['all','none'])el(id).onclick=()=>{document.querySelectorAll('#fields input').forEach(x=>x.checked=id==='all');run()};
 const controls=[...document.querySelectorAll('#corpus-controls input[id],#corpus-controls select[id],#site-header input[id],#site-header select[id]')];
-for(const c of controls)if(params.has(c.id)){if(c.type==='checkbox')c.checked=params.get(c.id)==='1';else c.value=params.get(c.id)}
+for(const c of controls)if(c!==dialect&&c!==subdialect&&c!==scope&&params.has(c.id)){if(c.type==='checkbox')c.checked=params.get(c.id)==='1';else c.value=params.get(c.id)}
+const requestedDialect=params.get('dialect')||'';
+const legacyParent=parentBySubdialect.get(requestedDialect);
+dialect.value=legacyParent||requestedDialect;
 if(dialect.selectedIndex<0)dialect.value='';
+updateSubdialectChoices(params.get('subdialect')??(legacyParent?requestedDialect:''));
 updateTextChoices(params.get('scope'));
 if(params.has('fields'))for(const c of document.querySelectorAll('#fields input'))c.checked=params.get('fields').split(',').includes(c.value);
 el('share').onclick=async()=>{
@@ -480,7 +503,8 @@ el('share').onclick=async()=>{
 };
 el('corpus-controls').oninput=run;
 el('site-header').oninput=event=>{
- if(event.target===dialect)updateTextChoices();
+ if(event.target===dialect)updateSubdialectChoices();
+ if(event.target===dialect||event.target===subdialect)updateTextChoices();
  run();
 };
 window.onhashchange=run;run();

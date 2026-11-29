@@ -8,7 +8,7 @@ window.SiteUI = (() => {
     ['glossary','glossary.html','Список глосс']
   ];
   const nav = mode => pages.map(([id,url,title]) => '<a href="'+url+'" '+(mode===id?'aria-current="page"':'')+'>'+title+'</a>').join('');
-  const brand = mode => '<div class="brand-row"><h1><a href="index.html">Ительменский язык</a></h1><nav aria-label="Разделы сайта">'+nav(mode)+'</nav></div>';
+  const brand = mode => '<div class="brand-row"><h1><a href="index.html">ItelCorp</a></h1><nav aria-label="Разделы сайта">'+nav(mode)+'</nav></div>';
   const groups = {'Кириллица':'ӄ ӽ ӈ ԓ ӆ љ њ ә ӑ ў ԝ қ ҳ ң ʔ ʼ ˚','Латиница':'č χ ŋ ƚ ł ɬ ʎ ɲ β ə ʔ ʼ ʲ ʷ ˠ ă ǎ ŏ ŭ ɣ ʂ ʐ ɕ ː t͡s ◌́ ◌̀'};
   function keyboard(query, extra=[]){
     const row=query.closest('.search-row'),toggle=document.createElement('button'),box=document.createElement('div');
@@ -31,7 +31,7 @@ window.SiteUI = (() => {
     toggle.onclick=()=>{box.hidden=!box.hidden;toggle.setAttribute('aria-expanded',String(!box.hidden));};
     return watch;
   }
-  function footer(mode){document.querySelector('footer').innerHTML='Ительменский язык · '+pages.map(([id,url,title])=>'<a href="'+url+'">'+title+'</a>').join(' · ');}
+  function footer(mode){document.querySelector('footer').innerHTML='ItelCorp · '+pages.map(([id,url,title])=>'<a href="'+url+'">'+title+'</a>').join(' · ');}
   function observe(){const h=document.querySelector('#site-header');new ResizeObserver(()=>document.documentElement.style.setProperty('--header-height',h.offsetHeight+'px')).observe(h);}
   return {brand,keyboard,footer,observe};
 })();
