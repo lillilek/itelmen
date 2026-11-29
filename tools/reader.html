@@ -30,6 +30,7 @@
 <details><summary>Как искать</summary>Введите IPFV для поиска глоссы. В режиме регулярных выражений ^ обозначает начало поля, $ — конец, вертикальная черта — альтернативы. Нажмите на слово для разбора.</details>
 </div><section id="list"></section><button id="more">Показать ещё</button></main><footer></footer>
 <script type="application/json" id="data">CORPUS_PAYLOAD</script>
+<script type="application/json" id="entry-labels">CORPUS_LINK_LABELS</script>
 <script id="worker" type="text/plain">
 function fold(s,o,ru){
  if(o.rx && !o.marks)return s.normalize('NFC');
@@ -87,10 +88,12 @@ onmessage=({data:o})=>{
   check('r','r',s.r,true);check('s','s',s.w.map(w=>w[0]).join(' '));
   s.w.forEach(([wf,pos,m],j)=>{check('w'+j,'w',wf);check('p'+j,'p',pos);
    m.forEach(([form,gloss,lemma],k)=>{check('f'+j+'.'+k,'f',form);check('g'+j+'.'+k,'g',gloss);check('l'+j+'.'+k,'l',lemma)})});
-  if(o.entry&&!s.w.some(w=>w[2].some(m=>m[3]===o.entry)))continue;
+  const linkedWords=[];
+  if(o.entry)s.w.forEach((w,j)=>{if(w[2].some(m=>m[3].includes(o.entry)))linkedWords.push(j)});
+  if(o.entry&&!linkedWords.length)continue;
   if(o.fields.length&&(!q||Object.keys(hits).length)){
     for(const j of accepted)hits['w'+j]=[[0,s.w[j][0].length]];
-    if(o.entry)s.w.forEach((w,j)=>{if(w[2].some(m=>m[3]===o.entry))hits['w'+j]=[[0,w[0].length]]});
+    for(const j of linkedWords)hits['w'+j]=[[0,s.w[j][0].length]];
     result.push([i,hits]);
   }
  }
@@ -99,6 +102,7 @@ onmessage=({data:o})=>{
 }
 </script><script>
 const el=id=>document.getElementById(id), docs=JSON.parse(el('data').textContent);
+const entryLabels=JSON.parse(el('entry-labels').textContent);
 const params=new URLSearchParams(location.search);
 const layout=document.createElement('style');document.head.append(layout);
 function setLayers(){layout.textContent=(el('formsOn').checked?'':'.m>span{display:none}')+(el('glossOn').checked?'':'.m>small{display:none}')+(el('transOn').checked?'':'article>p{display:none}')}
@@ -110,6 +114,18 @@ if(params.has('embed'))document.body.classList.add('embed');
 if(location.hash==='#glossary')location.replace('glossary.html');
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const mark=(text,spans=[])=>{let s=text.normalize('NFC'),i=0,out='';for(const [a,b] of spans){out+=esc(s.slice(i,a))+'<mark>'+esc(s.slice(a,b))+'</mark>';i=b}return out+esc(s.slice(i))};
+function dictionaryLinks(lemma,ids){
+ const link=(id,label)=>'<a href="index.html#'+encodeURIComponent(id)+'">'+label+'</a>';
+ if(ids.length===0)return lemma;
+ if(ids.length===1)return link(ids[0],lemma);
+ const labels=ids.map(id=>entryLabels[id]);
+ const links=ids.map((id,i)=>{
+   const [word,gloss]=labels[i];
+   const label=labels.filter(([other])=>other===word).length>1?word+' — '+gloss:word;
+   return link(id,esc(label));
+ });
+ return lemma+' ('+links.join(', ')+')';
+}
 const labels={w:'Словоформа',l:'Лемма',f:'Морфема',g:'Глосса',p:'Часть речи',r:'Перевод',s:'Строка'};
 el('fields').insertAdjacentHTML('beforeend',Object.entries(labels).map(([k,v])=>'<label><input type="checkbox" checked value="'+k+'">'+v+'</label>').join(''));
 for(const t of new Set(docs.map(s=>s.t)))el('scope').add(new Option(t,t));
@@ -124,7 +140,10 @@ function article(i,hits){
  const words=s.w.map(([wf,pos,m],j)=>{
  const ranges=(hits['w'+j]||[]).slice();
  for(const [a,b] of hits.s||[]){const x=Math.max(0,a-offset),y=Math.min(wf.length,b-offset);if(y>x&&!ranges.length)ranges.push([x,y])}offset+=wf.length+1;
- const analysis=m.map(([f,g,l,id],k)=>{let key=j+'.'+k;let v=mark(l,hits['l'+key]);return id?'<a href="index.html#'+esc(id)+'">'+v+'</a>':v}).filter(Boolean).join(' · ');
+ const analysis=m.map(([f,g,l,ids],k)=>{
+   const lemma=mark(l,hits['l'+j+'.'+k]);
+   return ids.length?dictionaryLinks(lemma||esc(f),ids):lemma;
+ }).filter(Boolean).join(' · ');
  const parts=m.map(([f,g],k)=>'<span class="m"><span>'+mark(f,hits['f'+j+'.'+k])+'</span><small>'+mark(g,hits['g'+j+'.'+k])+'</small></span>').join('');
  const show=hits['p'+j]||m.some((_,k)=>hits['l'+j+'.'+k]);
  return '<span class="word"><details '+(show?'open':'')+'><summary><b>'+mark(wf,ranges)+'</b></summary><span class="details">'+analysis+' '+mark(pos,hits['p'+j])+'</span></details><span class="parts">'+parts+'</span></span>'

@@ -4,6 +4,7 @@ import json, csv, re, argparse, unicodedata
 from collections import defaultdict
 import xml.etree.ElementTree as ET
 from build_pilot import value
+from dictionary_links import DictionaryLinks, FORM_FIELDS, gloss_words, normalize_form
 
 
 def transliterate(text,rules):
@@ -29,23 +30,9 @@ def transliterate(text,rules):
 
 
 POS={'n':'существительное','v':'глагол','adv':'наречие','adj':'прилагательное','pro':'местоимение','interj':'междометие','num':'числительное','conj':'союз','ptcl':'частица','coordconn':'союз','subordconn':'союз','cardnum':'числительное','ordnum':'числительное','pers':'местоимение','relpro':'местоимение'}
-FORM_FIELDS=('слово','фонетический вариант','северный диалектный вариант','инфинитив','множественное число','общее число')
 
-def norm(s):
-    return unicodedata.normalize('NFC',s.strip()).casefold().translate(str.maketrans({"’":"ʼ","'":"ʼ","ʹ":"ʼ"}))
 
-def build(xmls, dictionary, rule_file, output):
-    rules=dict(sorted(json.loads(rule_file.read_text(encoding='utf8')).items(),key=lambda kv:-len(kv[0])))
-    idx=defaultdict(set)
-    with dictionary.open(encoding='utf-8-sig',newline='') as f:
-        for row in csv.DictReader(f):
-            for col in FORM_FIELDS:
-                for variant in re.split('[;,]',row.get(col+' (латиница)','') or transliterate(row.get(col,''),rules)):
-                    if not variant.strip(): continue
-                    for gloss in re.split('[,;]',row['толкование']):
-                        if gloss.strip(): idx[norm(variant),norm(row['часть речи']),norm(gloss)].add(row['id статьи'])
-    witnesses=defaultdict(set)
-    pending=[]
+def parse_exports(xmls):
     ids=set()
     segments=[]
     for xml in xmls:
@@ -63,40 +50,111 @@ def build(xmls, dictionary, rule_file, output):
                     for w in seg.findall('words/word'):
                         parts=[]
                         previous=''
-                        mono=sum(m.get('type') in ('root','stem') for m in w.findall('morphemes/morph'))==1
                         for m in w.findall('morphemes/morph'):
                             form=value(m,'txt') or '?'
                             boundary='=' if previous.endswith('=') or form.startswith('=') else '-'
                             gloss=value(m,'gls')
                             lemma=value(m,'cf')
-                            entry=''
                             if parts and not previous.endswith(('-','=')) and not form.startswith(('-','=')): form=boundary+form
-                            parts.append([form,(boundary if parts else '')+(gloss.strip('-=') or '?'),lemma,entry])
-                            if m.get('type') in ('root','stem') and lemma and gloss:
-                                cat=POS.get(value(m,'msa')) or POS.get(value(w,'pos'))
-                                key=(norm(lemma),cat,norm(gloss))
-                                witnesses[key].update(idx.get(key,()))
-                                if mono:
-                                    witnesses[key].update(idx.get((norm(value(w,'txt')),cat,norm(gloss)),()))
-                                pending.append((parts[-1],key))
+                            category = False
+                            if m.get('type') in ('root','stem'):
+                                category = POS.get(value(m,'msa')) or POS.get(value(w,'pos'))
+                            parts.append([form,(boundary if parts else '')+(gloss.strip('-=') or '?'),lemma,[],category])
                             previous=form
-                        if not parts and not value(w,'punct'):parts=[['?','?','','']]
+                        if not parts and not value(w,'punct'):parts=[['?','?','',[],False]]
                         words.append([value(w,'txt') or value(w,'punct'),value(w,'pos'),parts])
                     if not words or not num:raise ValueError('Пустой сегмент '+guid)
                     segments.append(dict(id=guid+'-'+num,t=title,p=p,n=num,w=words,r=value(seg,'gls')))
-    for part,key in pending:
-        if len(witnesses[key])==1: part[3]=next(iter(witnesses[key]))
+    return segments
+
+
+def read_published_corpus(path):
+    html = path.read_text(encoding='utf8')
+    payload = re.search(r'<script type="application/json" id="data">(.*?)</script>', html, re.S)
+    if not payload:
+        raise ValueError(f'В {path} не найдены данные корпуса')
+    segments = json.loads(payload[1])
+    for segment in segments:
+        for _, pos, parts in segment['w']:
+            for part in parts:
+                if len(part) != 4:
+                    continue
+                # Legacy exports have neither the FLEx type nor the morpheme's POS.
+                previous = part[3]
+                lexical = previous or (part[2] and gloss_words(part[1]))
+                part.append(POS.get(pos) if lexical else False)
+                if isinstance(previous, str) and previous:
+                    part.append(previous)
+    return segments
+
+
+def link_segments(segments, dictionary):
+    whole_form_witnesses = defaultdict(set)
+    categories = defaultdict(set)
+    pending = []
+    for segment in segments:
+        for word, pos, parts in segment['w']:
+            root_count = sum(part[4] is not False for part in parts)
+            for part in parts:
+                category = part[4]
+                if category is False:
+                    part[3] = []
+                    continue
+                gloss = gloss_words(part[1])
+                lemma = normalize_form(part[2])
+                if lemma and category:
+                    categories[lemma, gloss].add(category)
+                pending.append((part, word if root_count == 1 else '', lemma, gloss, category))
+
+    requests = []
+    for part, word, lemma, gloss, category in pending:
+        observed = categories[lemma, gloss]
+        if category is None and len(observed) == 1:
+            category = next(iter(observed))
+        key = (lemma, gloss, category)
+        if word and lemma and category:
+            whole_form_witnesses[key].update(
+                dictionary.exact_entries(word, gloss, category, complete_sense=True)
+            )
+        requests.append((part, word, key))
+
+    for part, word, key in requests:
+        _, gloss, category = key
+        witnesses = set(whole_form_witnesses[key])
+        if word:
+            witnesses.update(dictionary.exact_entries(word, gloss, category))
+        if len(part) > 5 and part[5] in dictionary.categories:
+            witnesses.add(part[5])
+        part[3] = sorted(dictionary.entries(part[0], part[2], gloss, category, witnesses))
+
+
+def write_corpus(segments, labels, output):
+    if not segments:
+        raise ValueError('Нет сегментов корпуса')
     if len({s['id'] for s in segments})!=len(segments):raise ValueError('Повтор ID сегмента')
-    payload=json.dumps(segments,ensure_ascii=False,separators=(',',':')).replace('<','\\u003c')
-    page=Path(__file__).with_name('reader.html').read_text(encoding='utf8').replace('CORPUS_PAYLOAD',payload)
-    output.write_text(page,encoding='utf8')
     counts=defaultdict(int)
+    multiple = set()
     for seg in segments:
-        for entry in {m[3] for w in seg['w'] for m in w[2] if m[3]}:
-            counts[entry]+=1
+        entries = set()
+        for _, _, parts in seg['w']:
+            for part in parts:
+                entries.update(part[3])
+                if len(part[3]) > 1:
+                    multiple.update(part[3])
+        for entry in entries:
+            counts[entry] += 1
+    payload = json.dumps(segments, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
+    entry_labels = json.dumps({entry: labels[entry] for entry in sorted(multiple)}, ensure_ascii=False)
+    page = Path(__file__).with_name('reader.html').read_text(encoding='utf8')
+    page = page.replace('CORPUS_LINK_LABELS', entry_labels.replace('<', '\\u003c'))
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(page.replace('CORPUS_PAYLOAD', payload), encoding='utf8')
     (output.parent/'data').mkdir(exist_ok=True)
-    (output.parent/'data/examples.json').write_text(json.dumps(counts),encoding='utf8')
-    tags=sorted({m[1].lstrip('-=') for s in segments for w in s['w'] for m in w[2] if re.match('[A-Z0-9]',m[1].lstrip('-='))})
+    (output.parent/'data/examples.json').write_text(json.dumps(counts, sort_keys=True),encoding='utf8')
+
+
+def write_glossary(segments, output):
+    tags={m[1].lstrip('-=') for s in segments for w in s['w'] for m in w[2] if re.match('[A-Z0-9]',m[1].lstrip('-='))}
     glossary=output.parent/'data/glossary.csv'
     descriptions={}
     if glossary.exists():
@@ -108,13 +166,27 @@ def build(xmls, dictionary, rule_file, output):
                 descriptions[row['глосса']]=row['пояснение']
     with glossary.open('w',encoding='utf-8-sig',newline='') as f:
         writer=csv.writer(f);writer.writerow(['глосса','пояснение'])
-        writer.writerows((tag,descriptions.get(tag,'')) for tag in sorted(set(tags)|descriptions.keys()))
-    print(len(ids),'texts,',len(segments),'segments,',sum(len(s['w']) for s in segments),'tokens,',sum(bool(m[3]) for s in segments for w in s['w'] for m in w[2]),'linked roots')
+        writer.writerows((tag,descriptions.get(tag,'')) for tag in sorted(tags|descriptions.keys()))
+
+
+def build(xmls, dictionary, rule_file, output, *, from_reader=None):
+    rules = dict(sorted(json.loads(rule_file.read_text(encoding='utf8')).items(), key=lambda kv: -len(kv[0])))
+    matcher = DictionaryLinks(dictionary, lambda form: transliterate(form, rules))
+    segments = read_published_corpus(from_reader) if from_reader else parse_exports(xmls)
+    link_segments(segments, matcher)
+    write_corpus(segments, matcher.labels, output)
+    if not from_reader:
+        write_glossary(segments, output)
+    print(len(segments), 'segments,',
+          sum(bool(m[3]) for s in segments for w in s['w'] for m in w[2]), 'linked roots')
 
 
 if __name__=='__main__':
     cli=argparse.ArgumentParser()
     for arg in ['dictionary','rules','output']:cli.add_argument(arg,type=Path)
-    cli.add_argument('xml',type=Path,nargs='+')
+    cli.add_argument('xml',type=Path,nargs='*')
+    cli.add_argument('--from-reader', type=Path, help='Reindex a previously built corpus page')
     args=cli.parse_args()
-    build(args.xml,args.dictionary,args.rules,args.output)
+    if bool(args.xml) == bool(args.from_reader):
+        cli.error('provide FLEx XML files or --from-reader')
+    build(args.xml,args.dictionary,args.rules,args.output,from_reader=args.from_reader)
