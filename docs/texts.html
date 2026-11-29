@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ительменский язык · Тексты</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/site-ui.css">
+  <script defer src="assets/site-ui.js"></script>
+  <script defer src="assets/texts.js"></script>
+</head>
+<body>
+  <header id="site-header"><div class="header-inner" id="text-brand"></div></header>
+  <main class="texts-main">
+    <p id="text-status" role="status">Загрузка текстов…</p>
+    <section id="texts" aria-labelledby="texts-title" hidden>
+      <div class="page-intro texts-intro">
+        <h2 id="texts-title" tabindex="-1">Тексты</h2>
+        <p>Тексты корпуса из рукописи А. П. Володина на ительменском и русском языках.</p>
+      </div>
+      <ul id="text-list" class="text-list"></ul>
+    </section>
+    <section id="text-reader" hidden aria-labelledby="reading-title">
+      <a class="reading-back" href="#texts">← Все тексты</a>
+      <div class="page-intro texts-intro">
+        <h2 id="reading-title" tabindex="-1"></h2>
+        <p id="reading-original-title" lang="itl"></p>
+        <p><a href="index.html#volodin-manuscript">Володин рук.</a> <span id="reading-source-number"></span></p>
+        <p id="reading-recording"></p>
+        <p id="reading-metadata"></p>
+        <p><a id="reading-corpus">Открыть в корпусе</a></p>
+      </div>
+      <div class="reading-columns">
+        <section class="reading-language" aria-labelledby="itl-reading-heading">
+          <h3 id="itl-reading-heading">Ительменский текст</h3>
+          <a id="reading-translation-link" class="reading-jump">К переводу</a>
+          <div id="reading-itl" lang="itl"></div>
+        </section>
+        <section class="reading-language" aria-labelledby="ru-reading-heading">
+          <h3 id="ru-reading-heading" tabindex="-1">Русский перевод</h3>
+          <a id="reading-original-link" class="reading-jump">К ительменскому тексту</a>
+          <div id="reading-ru"></div>
+        </section>
+      </div>
+    </section>
+  </main>
+  <footer></footer>
+</body>
+</html>

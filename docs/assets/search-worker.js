@@ -1,5 +1,5 @@
 'use strict';
-importScripts('search.js?v=20261017');
+importScripts('search.js?v=filters');
 let index=[];
 onmessage=({data})=>{
  if(data.type==='init'){

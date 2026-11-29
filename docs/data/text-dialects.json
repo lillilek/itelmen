@@ -1,0 +1,22 @@
+{
+  "labels": {
+    "south": "Южный диалект",
+    "napana": "Южный диалект, напанский говор",
+    "sedanka": "Седанкинский (северный) диалект"
+  },
+  "groups": {
+    "south": ["south", "napana"]
+  },
+  "texts": {
+    "Təlwal": "sedanka",
+    "Jolkalxan": "sedanka",
+    "Aŋaqačχ sisikečχ": "sedanka",
+    "Qaʔm nitakin": "sedanka",
+    "It’enan sonʲƚkit": "napana",
+    "Neʔnan sonʲƚkit": "napana",
+    "Manke Napəna iənsjalgetačen Samzatke.": "napana",
+    "Manke mizgin isxeʔn әnskqzonen neʔnʔan sonʲlʲes": "napana",
+    "Samanaket": "napana",
+    "Ememqut ƚitizin k’esxčom": "south"
+  }
+}

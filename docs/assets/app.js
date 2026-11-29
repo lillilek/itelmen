@@ -1,15 +1,18 @@
 'use strict';
 (()=>{
 const {$,esc,field,mount,bindSearch,load,loadError}=ItelmenUI;
-mount('dictionary');
-let rows=[],results=[],shown=0;
+const entryView=new URLSearchParams(location.search).get('entryView')==='1';
+if(entryView)document.body.classList.add('entry-view');
+else mount('dictionary');
+let rows=[],searchResults=[],results=[],shown=0;
 const byId=new Map();
 let exampleCounts={};
 function examples(row){
  const id=row['id статьи'], n=exampleCounts[id];
  if(!n)return '';
  const url='corpus.html?entry='+encodeURIComponent(id);
- return '<details class="example-list" data-src="'+esc(url)+'"><summary>Примеры из корпуса ('+n+')</summary><a href="'+esc(url)+'">Открыть в корпусе</a></details>';
+ const target=entryView?' target="_blank" rel="noopener"':'';
+ return '<details class="example-list" data-src="'+esc(url)+'"><summary>Примеры из корпуса ('+n+')</summary><a href="'+esc(url)+'"'+target+'>Открыть в корпусе</a></details>';
 }
 document.addEventListener('toggle',event=>{
  const box=event.target;
@@ -37,44 +40,121 @@ function seeAlso(row){
  if(!items.length)return '';
  return 'См. '+items.map(item=>{
    const target=byId.get(item);
-   return target ? '<a style="color:#176da0;text-decoration:underline" href="#'+encodeURIComponent(item)+'">'+esc(target['слово'])+'</a>' : esc(item);
+   return target ? '<a href="#'+encodeURIComponent(item)+'">'+esc(target['слово'])+'</a>' : esc(item);
  }).join(', ');
 }
-function cells(row){
- return [...groups.map((keys,i)=>keys.map(k=>field(rvalue(row,k),k,k==='слово'?'lemma':'')).join('')+(i===0?field(row['слово (латиница)'],'латиница')+examples(row):'')),seeAlso(row)];
+function cells(row,showHeadword=true){
+ return [...groups.map((keys,i)=>keys.filter(k=>showHeadword||k!=='слово')
+   .map(k=>field(rvalue(row,k),k,k==='слово'?'lemma':'')).join('')
+   +(i===0?field(row['слово (латиница)'],'латиница')+examples(row):'')),seeAlso(row)];
 }
 function rvalue(row,key){return row[key]}
 function rowHTML(row){
  return '<tr>'+cells(row).map((v,i)=>'<td data-label="'+labels[i]+'">'+v+'</td>').join('')+'</tr>';
 }
-const card=document.createElement('dialog');
-card.setAttribute('aria-label','Словарная статья');
-document.body.append(card);
+const card=entryView?document.querySelector('main'):document.createElement('dialog');
+if(entryView)card.innerHTML='<p role="status">Загрузка статьи…</p>';
+else{
+ card.setAttribute('aria-label','Словарная статья');
+ document.body.append(card);
+ card.addEventListener('close',()=>{
+   if(byId.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search);
+ });
+}
 function openTarget(){
  const row=byId.get(location.hash.slice(1));
+ if(entryView){
+   card.innerHTML=row?'<h1>'+esc(row['слово'])+'</h1>'+cells(row,false).join(''):'<p>Статья не найдена.</p>';
+   window.scrollTo(0,0);
+   return;
+ }
  if(!row){if(card.open)card.close();return;}
  card.innerHTML='<button type="button">Закрыть</button><h2>'+esc(row['слово'])+'</h2>'+cells(row).join('');
  card.querySelector('button').onclick=()=>card.close();
  card.style.width='min(96vw, 100rem)';card.style.maxWidth='96vw';if(!card.open)card.showModal();
 }
-card.addEventListener('close',()=>{
- if(byId.has(location.hash.slice(1)))history.replaceState(null,'',location.pathname+location.search);
-});
 window.addEventListener('hashchange',openTarget);
 function append(){
  const batch=results.slice(shown,shown+150);$('rows').insertAdjacentHTML('beforeend',batch.map(id=>rowHTML(rows[id])).join(''));shown+=batch.length;
  $('more').hidden=shown>=results.length;$('shown').textContent=results.length?`Показано ${shown} из ${results.length}. Поиск охватывает весь словарь.`:'';
 }
-function render(ids){results=ids;shown=0;$('rows').innerHTML='';$('status').textContent=`Найдено ${ids.length} из ${rows.length} записей`;$('empty').hidden=ids.length!==0;append();}
-$('more').onclick=append;
+const dialectOf=row=>(row['диалект']||'').trim();
+const partsOfSpeech=row=>(row['часть речи']||'').split(';').map(value=>value.trim()).filter(Boolean);
+const dialectFilter=$('dialect-filter'), posFilter=$('pos-filter'), grammarFilter=$('grammar-filter');
+const nominalParts=new Set(['существительное','имя собственное','прилагательное','местоимение','числительное']);
+const numberFields={plural:'множественное число','general-number':'общее число'};
+const formPlaceholders=new Set(['','-','–','—','same']);
+function matchesDialect(row,filter){
+ if(!filter)return true;
+ if(filter==='northern-variant')return Boolean((row['северный диалектный вариант']||'').trim());
+ return dialectOf(row)===(filter==='unmarked'?'':filter);
+}
+function matchesGrammar(row,filter,pos){
+ if(!filter)return true;
+ if(Object.hasOwn(numberFields,filter)){
+   return pos.some(part=>nominalParts.has(part))
+     && !formPlaceholders.has((row[numberFields[filter]]||'').trim().toLowerCase());
+ }
+ if(!pos.includes('глагол'))return false;
+ // У непереходной пометы есть два опечаточных варианта в исходной таблице.
+ const tags=(row['грамматические пометы']||'').toLowerCase().match(/[а-яё]+(?:\s*[12])?/gu)||[];
+ const marks=new Set(tags.map(tag=>tag.replace(/\s+/g,'')));
+ const has1=marks.has('переходный1'), has2=marks.has('переходный2');
+ const transitive=has1||has2||marks.has('переходный');
+ const intransitive=['непереходный','неперходный','непреходный'].some(mark=>marks.has(mark));
+ if(filter==='transitive1')return has1;
+ if(filter==='transitive2')return has2;
+ if(filter==='intransitive')return intransitive;
+ if(filter==='both-transitivities')return transitive&&intransitive;
+ return transitive;
+}
+function syncGrammarOptions(){
+ const pos=posFilter.value;
+ $('verb-filters').disabled=Boolean(pos&&pos!=='глагол');
+ $('nominal-filters').disabled=Boolean(pos&&!nominalParts.has(pos));
+ if(grammarFilter.selectedOptions[0]?.parentElement.disabled)grammarFilter.value='';
+}
+function applyFilters(){
+ syncGrammarOptions();
+ const dialect=dialectFilter.value, pos=posFilter.value, grammar=grammarFilter.value;
+ results=searchResults.filter(id=>{
+   const row=rows[id], parts=partsOfSpeech(row);
+   return matchesDialect(row,dialect)&&(!pos||parts.includes(pos))&&matchesGrammar(row,grammar,parts);
+ });
+ shown=0;$('rows').replaceChildren();
+ $('status').textContent=`Найдено ${results.length} из ${rows.length} записей`;
+ $('empty').hidden=results.length!==0;
+ $('filter-reset').hidden=!(dialect||pos||grammar);
+ append();
+}
+function clearFilters(){
+ dialectFilter.value='';posFilter.value='';grammarFilter.value='';applyFilters();
+}
+function setupFilters(){
+ const values=items=>[...new Set(items.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'ru'));
+ const addOptions=(control,items)=>items.forEach(value=>control.add(new Option(value[0].toUpperCase()+value.slice(1),value)));
+ addOptions(dialectFilter,values(rows.map(dialectOf)));
+ addOptions(posFilter,values(rows.flatMap(partsOfSpeech)));
+ for(const control of [dialectFilter,posFilter,grammarFilter])control.addEventListener('change',applyFilters);
+ $('filter-reset').addEventListener('click',clearFilters);
+ $('reset').addEventListener('click',clearFilters);
+ $('dictionary-filters').hidden=false;
+}
+function render(ids){searchResults=ids;applyFilters();}
+if(!entryView)$('more').onclick=append;
 Promise.all([load('data/Itelmen_dict.csv'),load('data/examples.json','json')]).then(([text,counts])=>{
  exampleCounts=counts;
  rows=ItelmenSearch.parseCSV(text);
+ if(!rows.length||!('слово' in rows[0]))throw Error('Не найдены ожидаемые столбцы CSV');
  for(const row of rows)byId.set(row['id статьи'],row);
  openTarget();
- if(!rows.length||!('слово' in rows[0]))throw Error('Не найдены ожидаемые столбцы CSV');
- $('data-summary').textContent=`${rows.length} записей · западный диалект · исходные данные CSV`;
+ if(entryView)return;
+ $('data-summary').textContent=`${rows.length} записей`;
+ setupFilters();
  bindSearch(rows,'dictionary',render);
-}).catch(loadError);
+}).catch(error=>{
+ if(entryView)card.textContent='Не удалось загрузить статью. '+error.message;
+ else loadError(error);
+});
 })();
 

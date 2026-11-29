@@ -145,8 +145,10 @@ def write_corpus(segments, labels, output):
             counts[entry] += 1
     payload = json.dumps(segments, ensure_ascii=False, separators=(',', ':')).replace('<', '\\u003c')
     entry_labels = json.dumps({entry: labels[entry] for entry in sorted(multiple)}, ensure_ascii=False)
+    dialects = Path(__file__).with_name('text-dialects.json').read_text(encoding='utf8')
     page = Path(__file__).with_name('reader.html').read_text(encoding='utf8')
     page = page.replace('CORPUS_LINK_LABELS', entry_labels.replace('<', '\\u003c'))
+    page = page.replace('CORPUS_DIALECTS', dialects.replace('<', '\\u003c'))
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(page.replace('CORPUS_PAYLOAD', payload), encoding='utf8')
     (output.parent/'data').mkdir(exist_ok=True)
