@@ -2,10 +2,14 @@
   "labels": {
     "south": "Южный диалект",
     "napana": "Южный диалект, напанский говор",
+    "orlova": "Южный диалект",
     "sedanka": "Седанкинский (северный) диалект"
   },
   "groups": {
-    "south": ["south", "napana"]
+    "south": {
+      "orlova": "Записи Е. П. Орловой",
+      "napana": "Напанский говор"
+    }
   },
   "texts": {
     "Təlwal": "sedanka",
@@ -17,6 +21,6 @@
     "Manke Napəna iənsjalgetačen Samzatke.": "napana",
     "Manke mizgin isxeʔn әnskqzonen neʔnʔan sonʲlʲes": "napana",
     "Samanaket": "napana",
-    "Ememqut ƚitizin k’esxčom": "south"
+    "Ememqut ƚitizin k’esxčom": "orlova"
   }
 }
