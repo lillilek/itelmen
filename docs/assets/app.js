@@ -85,6 +85,7 @@ const dialectFilter=$('dialect-filter'), posFilter=$('pos-filter'), grammarFilte
 const nominalParts=new Set(['существительное','имя собственное','прилагательное','местоимение','числительное']);
 const numberFields={plural:'множественное число','general-number':'общее число'};
 const formPlaceholders=new Set(['','-','–','—','same']);
+const hasForm=(row,key)=>!formPlaceholders.has((row[key]||'').trim().toLowerCase());
 function matchesDialect(row,filter){
  if(!filter)return true;
  if(filter==='northern-variant')return Boolean((row['северный диалектный вариант']||'').trim());
@@ -93,10 +94,10 @@ function matchesDialect(row,filter){
 function matchesGrammar(row,filter,pos){
  if(!filter)return true;
  if(Object.hasOwn(numberFields,filter)){
-   return pos.some(part=>nominalParts.has(part))
-     && !formPlaceholders.has((row[numberFields[filter]]||'').trim().toLowerCase());
+   return pos.some(part=>nominalParts.has(part))&&hasForm(row,numberFields[filter]);
  }
  if(!pos.includes('глагол'))return false;
+ if(filter==='infinitive')return hasForm(row,'инфинитив');
  // У непереходной пометы есть два опечаточных варианта в исходной таблице.
  const tags=(row['грамматические пометы']||'').toLowerCase().match(/[а-яё]+(?:\s*[12])?/gu)||[];
  const marks=new Set(tags.map(tag=>tag.replace(/\s+/g,'')));
