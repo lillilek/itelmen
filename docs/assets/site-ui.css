@@ -188,6 +188,19 @@ article:target {
   flex-wrap: wrap;
 }
 
+.status-row.dictionary-status {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem 1rem;
+}
+
+.dictionary-downloads {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .25rem .85rem;
+}
+
 .dictionary-filters {
   gap: .65rem 1rem;
   padding: .75rem 1rem;
