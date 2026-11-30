@@ -315,11 +315,11 @@ article:target {
   margin: 0;
 }
 
-.word-fields input {
+.word-fields :is(input, select) {
   width: 100%;
 }
 
-.word-fields input,
+.word-fields :is(input, select),
 .word-distance input {
   scroll-margin-top: calc(var(--header-height) + 1rem);
 }

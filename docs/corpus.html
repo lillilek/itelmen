@@ -16,9 +16,10 @@
 <main>
 <div class="page-intro corpus-intro-bar">
   <h2 id="corpus-title">Корпус</h2>
-  <nav aria-label="Примеры корпуса" class="corpus-tabs">
+  <nav aria-label="Разделы корпуса" class="corpus-tabs">
     <a href="corpus.html" id="all-examples">Все примеры</a>
     <a href="corpus.html?savedOnly=1" id="saved-examples">Моя подборка <span id="saved-count">0</span></a>
+    <a href="statistics.html">Статистика</a>
     <button type="button" id="download" disabled>Скачать выборку TSV</button>
   </nav>
 </div>
@@ -52,7 +53,7 @@
       <div class="word-fields">
         <label>Словоформа <input data-filter="form" spellcheck="false"></label>
         <label>Лемма <input data-filter="lemma" spellcheck="false"></label>
-        <label>Часть речи <input data-filter="pos" placeholder="v" spellcheck="false"></label>
+        <label>Часть речи <select data-filter="pos"><option value="">Любая часть речи</option></select></label>
         <label>Формы морфем по порядку <input data-filter="morphs" placeholder="k- * -čom" spellcheck="false"></label>
         <label>Глоссы по порядку <input data-filter="glosses" placeholder="COM * COM" spellcheck="false"></label>
       </div>
@@ -67,7 +68,7 @@
     <li><strong>Посмотреть текст целиком.</strong> Выберите его в меню «Все тексты» и оставьте строку поиска пустой.</li>
     <li><strong>Найти примеры по слову или глоссе.</strong> Введите запрос и отметьте нужные поля в строке «Искать в». Чтобы найти имперфектив, оставьте отмеченной только «Глосса», введите <code>IPFV</code> и включите «Целая глосса».</li>
     <li><strong>Найти сочетание морфем.</strong> В разделе «Лексико-грамматический поиск» введите формы или глоссы через пробел. Соседние элементы запроса должны идти подряд. Звёздочка допускает любое число морфем между ними, как в <code>IPFV * PRS</code>. Чтобы задать глоссу конкретной морфемы, используйте запись <code>k-:COM</code> в поле форм морфем. Метку или форму с пробелом заключите в двойные кавычки. Символ <code>|</code> задаёт варианты, а <code>!</code> исключает значение.</li>
-    <li><strong>Найти несколько слов.</strong> Нажмите «Добавить слово» и укажите условия для следующего блока. Диапазон 0–0 подходит для поиска слов подряд, 0–2 допускает до двух слов между совпадениями.</li>
+    <li><strong>Найти несколько слов.</strong> Нажмите «Добавить слово» и укажите условия для следующего блока. Диапазон 0–0 подходит для поиска слов подряд, 0–2 допускает до двух слов между совпадениями. Чтобы найти два соседних существительных, выберите «Существительное (n)» в обоих блоках и оставьте 0–0.</li>
     <li><strong>Сохранить результаты.</strong> Кнопка «Скачать выборку TSV» выгружает всю текущую выдачу с названием текста, номером сегмента, ительменской строкой и переводом. Отдельные примеры можно сохранить кнопкой «В подборку».</li>
   </ul>
 </details>
@@ -151,10 +152,11 @@ function matchesWord([form,pos,morphs],condition,o){
 }
 function matchingWords(words,conditions,o){
  const indices=words.map((word,i)=>word[2].length?i:-1).filter(i=>i>=0);
+ const second=conditions[1];
+ if(!second?.legacy&&conditions.length>indices.length)return null;
  const candidates=conditions.map(condition=>indices.flatMap((index,position)=>
    matchesWord(words[index],condition,o)?[position]:[]));
  const inRange=(gap,{min,max})=>gap>=min&&gap<=max;
- const second=conditions[1];
  if(second?.legacy){
    // Обратная совместимость со ссылками на прежний поиск двух слов.
    const {anyOrder,role}=second.legacy;
@@ -166,18 +168,31 @@ function matchingWords(words,conditions,o){
      accepted.add(first);
      for(const pos of next)accepted.add(pos);
    }
-   return [...accepted].map(position=>indices[position]);
+   return accepted.size?{positions:[...accepted].map(position=>indices[position])}:null;
  }
- // Прямой проход находит позиции, достижимые из первого блока.
- for(let i=1;i<candidates.length&&candidates[i-1].length;i++){
+ // Прямой проход оставляет позиции, достижимые из первого блока.
+ if(!candidates[0].length)return null;
+ for(let i=1;i<candidates.length;i++){
    candidates[i]=candidates[i].filter(next=>candidates[i-1].some(prev=>inRange(next-prev-1,conditions[i])));
+   if(!candidates[i].length)return null;
  }
- if(candidates.some(stage=>!stage.length))return [];
- // Обратный проход оставляет только позиции из полных цепочек.
+ // Обратный проход считает полные цепочки без их перечисления.
+ let continuations=new Map(candidates.at(-1).map(position=>[position,1n]));
  for(let i=candidates.length-2;i>=0;i--){
-   candidates[i]=candidates[i].filter(prev=>candidates[i+1].some(next=>inRange(next-prev-1,conditions[i+1])));
+   const previous=new Map();
+   for(const position of candidates[i]){
+     let count=0n;
+     for(const [next,ways] of continuations){
+       if(inRange(next-position-1,conditions[i+1]))count+=ways;
+     }
+     if(count)previous.set(position,count);
+   }
+   candidates[i]=[...previous.keys()];
+   continuations=previous;
  }
- return [...new Set(candidates.flat())].map(position=>indices[position]);
+ const positions=[...new Set(candidates.flat())].map(position=>indices[position]);
+ const count=[...continuations.values()].reduce((total,ways)=>total+ways,0n);
+ return {positions,count,stages:candidates,indices};
 }
 onmessage=({data:o})=>{
  try{
@@ -194,8 +209,8 @@ onmessage=({data:o})=>{
   if((o.t&&o.t!==s.t)||(dialectTitles&&!dialectTitles.has(s.t)))continue;
   let hits={};
   if(translation&&!fold(s.r,o,true).includes(fold(translation,o,true)))continue;
-  const accepted=active?matchingWords(s.w,words,o):[];
-  if(active&&!accepted.length)continue;
+  const match=active?matchingWords(s.w,words,o):null;
+  if(active&&!match)continue;
   function check(key,field,raw,ru=false){
    if(!o.fields.includes(field)||!q)return;
    let str='',map=[];for(const x of raw.normalize('NFC').matchAll(/\P{M}\p{M}*|\p{M}/gu)){const f=fold(x[0],o,ru);str+=f;for(let j=0;j<f.length;j++)map.push([x.index,x.index+x[0].length])}
@@ -211,12 +226,12 @@ onmessage=({data:o})=>{
   if(o.entry)s.w.forEach((w,j)=>{if(w[2].some(m=>m[3].includes(o.entry)))linkedWords.push(j)});
   if(o.entry&&!linkedWords.length)continue;
   if(q?Object.keys(hits).length:(o.fields.length||active||translation)){
-    for(const j of accepted)hits['w'+j]=[[0,s.w[j][0].length]];
+    for(const j of match?.positions||[])hits['w'+j]=[[0,s.w[j][0].length]];
     for(const j of linkedWords)hits['w'+j]=[[0,s.w[j][0].length]];
-    result.push([i,hits]);
+    result.push([i,hits,match]);
   }
  }
- postMessage({result})
+ postMessage({result,countContexts:active&&!words[1]?.legacy})
  }catch(e){postMessage({error:e.message})}
 }
 </script><script>
@@ -226,21 +241,58 @@ const {labels:dialectLabels,groups:dialectGroups,texts:dialectsByTitle}=JSON.par
 const params=new URLSearchParams(location.search);
 const collectionMode=params.get('savedOnly')==='1';
 const layout=document.createElement('style');document.head.append(layout);
-function setLayers(){layout.textContent=(el('formsOn').checked?'':'.m>span{display:none}')+(el('glossOn').checked?'':'.m>small{display:none}')+(el('transOn').checked?'':'article>p{display:none}')}
+function setLayers(){layout.textContent=(el('formsOn').checked?'':'.m>span{display:none}')+(el('glossOn').checked?'':'.m>small{display:none}')+(el('transOn').checked?'':'article>p:not([lang]){display:none}')}
 el('brand').outerHTML=SiteUI.brand('corpus');SiteUI.footer('corpus');SiteUI.observe();
 const watchKeyboard=SiteUI.keyboard(el('query'),[el('translation')]);
 const wordBlocks=el('word-blocks');
 const legacyKeys={form:'aw',lemma:'al',pos:'ap',morphs:'af',glosses:'ag'};
-const wordInputs=block=>[...block.querySelectorAll('[data-filter]')];
+const wordFields=block=>[...block.querySelectorAll('[data-filter]')];
+const posLabels=new Map([
+ ['adj','Прилагательное'],
+ ['adv','Наречие'],
+ ['cardnum','Количественное числительное'],
+ ['conn','Союз'],
+ ['coordconn','Сочинительный союз'],
+ ['dem','Указательное местоимение'],
+ ['det','Детерминатив'],
+ ['interj','Междометие'],
+ ['n','Существительное'],
+ ['nomprt','Именная частица'],
+ ['nprop','Имя собственное'],
+ ['ordnum','Порядковое числительное'],
+ ['pers','Личное местоимение'],
+ ['prep','Предлог'],
+ ['pro','Местоимение'],
+ ['pro-adj','Местоименное прилагательное'],
+ ['pro-adv','Местоименное наречие'],
+ ['relpro','Относительное местоимение'],
+ ['subordconn','Подчинительный союз'],
+ ['v','Глагол'],
+ ['verbprt','Глагольная частица']
+]);
+const posCodes=new Set();
+for(const segment of docs){
+ for(const [,pos,parts] of segment.w){
+   if(pos&&parts.length)posCodes.add(pos);
+ }
+}
+const posOptions=[...posCodes].map(code=>
+ new Option(posLabels.has(code)?posLabels.get(code)+' ('+code+')':code,code));
+posOptions.sort((a,b)=>a.text.localeCompare(b.text,'ru'));
+el('word-template').content.querySelector('[data-filter="pos"]').append(...posOptions);
 function clearLegacy(block){
  delete block.dataset.legacy;
  block.querySelector('.legacy-word').hidden=true;
 }
 function addWord(word={}){
  const block=el('word-template').content.firstElementChild.cloneNode(true);
- for(const input of wordInputs(block)){
-   const value=word[input.dataset.filter];
-   if(typeof value==='string')input.value=value;
+ for(const field of wordFields(block)){
+   const value=word[field.dataset.filter];
+   if(typeof value!=='string')continue;
+   if(field.tagName==='SELECT'&&value&&![...field.options].some(option=>option.value===value)){
+     field.add(new Option('Из ссылки: '+value,value));
+   }
+   field.value=value;
  }
  for(const input of block.querySelectorAll('[data-gap]')){
    input.value=word[input.dataset.gap]??0;
@@ -254,7 +306,7 @@ function addWord(word={}){
      +(['обязательно','факультативно','исключить'][legacy.role]||'обязательно')+'.';
    info.hidden=false;
  }
- watchKeyboard(wordInputs(block));
+ watchKeyboard(wordFields(block).filter(field=>field.tagName==='INPUT'));
  wordBlocks.append(block);
  return block;
 }
@@ -285,7 +337,7 @@ function initialWords(){
 }
 function readWords(){
  return [...wordBlocks.children].map((block,i)=>{
-   const word=Object.fromEntries(wordInputs(block).map(input=>[input.dataset.filter,input.value.trim()]));
+   const word=Object.fromEntries(wordFields(block).map(field=>[field.dataset.filter,field.value.trim()]));
    if(i>0)for(const input of block.querySelectorAll('[data-gap]')){
      word[input.dataset.gap]=input.validity.badInput?NaN:Number(input.value);
    }
@@ -301,7 +353,7 @@ el('add-word').onclick=()=>{
  for(const block of wordBlocks.children)clearLegacy(block);
  const block=addWord();
  updateWordBlocks();
- wordInputs(block)[0].focus();
+ wordFields(block)[0].focus();
  run();
 };
 wordBlocks.addEventListener('input',event=>{
@@ -315,7 +367,7 @@ wordBlocks.addEventListener('click',event=>{
  block.remove();
  if(wordBlocks.children.length===1)clearLegacy(next);
  updateWordBlocks();
- wordInputs(next)[0].focus();
+ wordFields(next)[0].focus();
  run();
 });
 const savedKey='itl-examples';
@@ -383,12 +435,49 @@ function updateTextChoices(preferred=scope.value){
  if(titles.includes(preferred))scope.value=preferred;
 }
 const blob=URL.createObjectURL(new Blob([el('worker').textContent],{type:'text/javascript'}));
-let worker,timer,generation=0,found=[],shown=0;
-function article(i,hits){
+let worker,timer,generation=0,found=[],shown=0,kwicConditions=[];
+const kwicPages=new WeakMap();
+function* wordContexts(match,conditions,stage=0,path=[]){
+ const previous=path.at(-1);
+ for(const position of match.stages[stage]){
+   const gap=position-previous-1;
+   if(stage&&(gap<conditions[stage].min||gap>conditions[stage].max))continue;
+   path.push(position);
+   if(stage===match.stages.length-1)yield path.map(index=>match.indices[index]);
+   else yield* wordContexts(match,conditions,stage+1,path);
+   path.pop();
+ }
+}
+function kwicLine(segment,positions){
+ const from=Math.max(0,positions[0]-6);
+ const to=positions.at(-1)+7;
+ const matched=new Set(positions);
+ const context=segment.w.slice(from,to).map(([form],j)=>
+   matched.has(from+j)?'<mark>'+esc(form)+'</mark>':esc(form));
+ return '<p lang="itl">'+context.join(' ')+'</p>';
+}
+function appendKwic(button){
+ const page=kwicPages.get(button);
+ const rows=[];
+ for(let i=0;i<30&&page.remaining>0n;i++){
+   rows.push(kwicLine(page.segment,page.contexts.next().value));
+   page.remaining--;
+ }
+ button.insertAdjacentHTML('beforebegin',rows.join(''));
+ button.hidden=page.remaining===0n;
+}
+function article(i,hits,match){
  const s=docs[i];let offset=0;
  if(el('mode').selectedIndex===1){
-   const positions=s.w.map((_,j)=>j).filter(j=>Object.keys(hits).some(k=>new RegExp('^[wplgf]'+j+'(?:\\.|$)').test(k)));
-   if(positions.length)return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a>'+positions.map(j=>'<p lang="itl">'+esc(s.w.slice(Math.max(0,j-6),j).map(w=>w[0]).join(' '))+' <mark>'+esc(s.w[j][0])+'</mark> '+esc(s.w.slice(j+1,j+7).map(w=>w[0]).join(' '))+'</p>').join('')+'<p>'+esc(s.r)+'</p></article>';
+   const positions=match?.stages?[]:s.w.map((_,j)=>j)
+     .filter(j=>Object.keys(hits).some(k=>new RegExp('^[wplgf]'+j+'(?:\\.|$)').test(k)));
+   if(match?.stages||positions.length){
+     const contexts=match?.stages
+       ? '<button type="button" data-kwic-more>Ещё контексты в этом сегменте</button>'
+       : positions.map(j=>kwicLine(s,[j])).join('');
+     return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a>'
+       +contexts+'<p>'+mark(s.r,hits.r)+'</p></article>';
+   }
  }
  const words=s.w.map(([wf,pos,m],j)=>{
  const ranges=(hits['w'+j]||[]).slice();
@@ -405,7 +494,25 @@ function article(i,hits){
  }).join('');
  return '<article id="'+esc(s.id)+'"><a href="#'+esc(s.id)+'">§ '+esc(s.n)+'</a><div class="line">'+words+'</div><p>'+mark(s.r,hits.r)+'</p><div class="actions"><button data-copy="'+i+'">Скопировать пример</button><button data-context="'+i+'">Контекст</button><button data-save="'+i+'" aria-pressed="'+saved.has(s.id)+'">'+(saved.has(s.id)?'Убрать из подборки':'В подборку')+'</button></div></article>'
 }
-function append(){let last=shown?docs[found[shown-1][0]]:null;for(const [i,h] of found.slice(shown,shown+30)){let s=docs[i];if(!last||s.t!==last.t)el('list').insertAdjacentHTML('beforeend','<h2 class="results-title">'+esc(s.t)+'</h2>');el('list').insertAdjacentHTML('beforeend',article(i,h));last=s;shown++}el('more').hidden=shown>=found.length}
+function append(){
+ const list=el('list');
+ let last=shown?docs[found[shown-1][0]]:null;
+ for(const [i,hits,match] of found.slice(shown,shown+30)){
+   const segment=docs[i];
+   if(!last||segment.t!==last.t){
+     list.insertAdjacentHTML('beforeend','<h2 class="results-title">'+esc(segment.t)+'</h2>');
+   }
+   list.insertAdjacentHTML('beforeend',article(i,hits,match));
+   if(el('mode').selectedIndex===1&&match?.stages){
+     const button=list.lastElementChild.querySelector('[data-kwic-more]');
+     kwicPages.set(button,{segment,contexts:wordContexts(match,kwicConditions),remaining:match.count});
+     appendKwic(button);
+   }
+   last=segment;
+   shown++;
+ }
+ el('more').hidden=shown>=found.length;
+}
 function run(){
  setLayers();
  const gen=++generation;worker?.terminate();clearTimeout(timer);el('more').hidden=true;el('download').disabled=true;el('status').textContent='Поиск…';
@@ -414,7 +521,13 @@ function run(){
  if(collectionMode)found=found.filter(([i])=>saved.has(docs[i].id));
  if(el('sort').selectedIndex===1)found.sort(([i],[j])=>docs[i].t.localeCompare(docs[j].t,'ru'));
  if(el('sort').selectedIndex===2)found.sort(([i],[j])=>sortKey(docs[i].id)-sortKey(docs[j].id));
- shown=0;el('list').replaceChildren();el('status').textContent=data.error?'Ошибка запроса: '+data.error:'Найдено сегментов: '+found.length;el('download').disabled=!found.length;append();
+ const contexts=data.countContexts?found.reduce((total,[,,match])=>total+match.count,0n):null;
+ kwicConditions=advanced.words;
+ shown=0;el('list').replaceChildren();
+ el('status').textContent=data.error?'Ошибка запроса: '+data.error
+   :contexts===null?'Найдено сегментов: '+found.length
+   :'Найдено контекстов: '+contexts.toLocaleString('ru')+' · Сегментов: '+found.length;
+ el('download').disabled=!found.length;append();
  const id=location.hash.slice(1);if(id&&docs.some(s=>s.id===id)&&!el('query').value){while(!el(id)&&shown<found.length)append();el(id)?.scrollIntoView()}};
  timer=setTimeout(()=>{worker.terminate();el('list').replaceChildren();el('status').textContent='Поиск остановлен. Упростите выражение.'},4000);
  const advanced={words:readWords(),translation:el('translation').value.trim()};
@@ -459,6 +572,10 @@ el('list').onclick=async e=>{
    return;
  }
  let b=e.target.closest('button');if(!b)return;
+ if(b.hasAttribute('data-kwic-more')){
+   appendKwic(b);
+   return;
+ }
  if(b.dataset.save!==undefined){
    const id=docs[Number(b.dataset.save)].id;
    if(saved.has(id))saved.delete(id);else saved.add(id);

@@ -1,7 +1,7 @@
 """Build the static corpus reader from FLEx exports, the dictionary and spelling rules."""
 from pathlib import Path
 import json, csv, re, argparse, unicodedata
-from collections import defaultdict
+from collections import Counter, defaultdict
 import xml.etree.ElementTree as ET
 from build_pilot import value
 from dictionary_links import DictionaryLinks, FORM_FIELDS, gloss_words, normalize_form
@@ -153,6 +153,25 @@ def write_corpus(segments, labels, output):
     output.write_text(page.replace('CORPUS_PAYLOAD', payload), encoding='utf8')
     (output.parent/'data').mkdir(exist_ok=True)
     (output.parent/'data/examples.json').write_text(json.dumps(counts, sort_keys=True),encoding='utf8')
+    write_statistics(segments, output.parent / 'data/corpus-statistics.json')
+
+
+def write_statistics(segments, output):
+    by_text = defaultdict(lambda: {'tokens': 0, 'lemmas': Counter(), 'glosses': Counter()})
+    for segment in segments:
+        if not (title := segment.get('t')):
+            continue
+        stats = by_text[title]
+        for _, _, parts in segment['w']:
+            if not parts:
+                continue
+            stats['tokens'] += 1
+            lemmas = {normalize_form(part[2]) for part in parts if part[4] is not False}
+            glosses = {unicodedata.normalize('NFC', part[1].strip(' -=')) for part in parts}
+            stats['lemmas'].update(lemmas - {'', '?'})
+            stats['glosses'].update(glosses - {'', '?'})
+    output.write_text(json.dumps(by_text, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n',
+                      encoding='utf8')
 
 
 def write_glossary(segments, output):

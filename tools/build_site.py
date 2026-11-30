@@ -8,6 +8,7 @@ PAGES = {
     'dictionary.html': 'dictionary.html',
     'glossary.html': 'glossary.html',
     'texts.html': 'texts.html',
+    'statistics.html': 'statistics.html',
     'texts-data.json': 'data/texts.json',
     'text-dialects.json': 'data/text-dialects.json',
     'home.css': 'assets/home.css',
@@ -17,6 +18,8 @@ PAGES = {
     'site-ui.css': 'assets/site-ui.css',
     'glossary.js': 'assets/glossary.js',
     'texts.js': 'assets/texts.js',
+    'statistics.js': 'assets/statistics.js',
+    'statistics.css': 'assets/statistics.css',
 }
 
 
