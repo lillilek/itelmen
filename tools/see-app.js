@@ -4,7 +4,8 @@ const {$,esc,field,mount,bindSearch,load,loadError}=ItelmenUI;
 const entryView=new URLSearchParams(location.search).get('entryView')==='1';
 if(entryView)document.body.classList.add('entry-view');
 else mount('dictionary');
-let rows=[],searchResults=[],results=[],shown=0;
+let rows=[],searchResults=[],results=[],shown=0,searchPending=true;
+const downloadResults=$('download-results');
 const byId=new Map();
 let exampleCounts={};
 function examples(row){
@@ -79,6 +80,17 @@ function append(){
  const batch=results.slice(shown,shown+150);$('rows').insertAdjacentHTML('beforeend',batch.map(id=>rowHTML(rows[id])).join(''));shown+=batch.length;
  $('more').hidden=shown>=results.length;$('shown').textContent=results.length?`Показано ${shown} из ${results.length}. Поиск охватывает весь словарь.`:'';
 }
+function downloadCsv(){
+ const headers=Object.keys(rows[0]);
+ const csvCell=value=>'"'+String(value??'').replaceAll('"','""')+'"';
+ const csv=[headers,...results.map(id=>headers.map(key=>rows[id][key]))]
+   .map(values=>values.map(csvCell).join(',')).join('\r\n');
+ const link=document.createElement('a');
+ link.href=URL.createObjectURL(new Blob(['\uFEFF',csv,'\r\n'],{type:'text/csv;charset=utf-8'}));
+ link.download='Itelmen_dict_results.csv';
+ link.click();
+ setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
 const dialectOf=row=>(row['диалект']||'').trim();
 const partsOfSpeech=row=>(row['часть речи']||'').split(';').map(value=>value.trim()).filter(Boolean);
 const dialectFilter=$('dialect-filter'), posFilter=$('pos-filter'), grammarFilter=$('grammar-filter');
@@ -127,6 +139,7 @@ function applyFilters(){
  $('status').textContent=`Найдено ${results.length} из ${rows.length} записей`;
  $('empty').hidden=results.length!==0;
  $('filter-reset').hidden=!(dialect||pos||grammar);
+ downloadResults.disabled=searchPending||!results.length;
  append();
 }
 function clearFilters(){
@@ -142,8 +155,15 @@ function setupFilters(){
  $('reset').addEventListener('click',clearFilters);
  $('dictionary-filters').hidden=false;
 }
-function render(ids){searchResults=ids;applyFilters();}
-if(!entryView)$('more').onclick=append;
+function render(ids){
+ searchPending=false;
+ searchResults=ids;
+ applyFilters();
+}
+if(!entryView){
+ $('more').onclick=append;
+ downloadResults.onclick=downloadCsv;
+}
 Promise.all([load('data/Itelmen_dict.csv'),load('data/examples.json','json')]).then(([text,counts])=>{
  exampleCounts=counts;
  rows=ItelmenSearch.parseCSV(text);
@@ -153,7 +173,10 @@ Promise.all([load('data/Itelmen_dict.csv'),load('data/examples.json','json')]).t
  if(entryView)return;
  $('data-summary').textContent=`${rows.length} записей`;
  setupFilters();
- bindSearch(rows,'dictionary',render);
+ bindSearch(rows,'dictionary',render,()=>{
+   searchPending=true;
+   downloadResults.disabled=true;
+ });
 }).catch(error=>{
  if(entryView)card.textContent='Не удалось загрузить статью. '+error.message;
  else loadError(error);
