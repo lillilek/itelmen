@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ItelCorp · Статистика корпуса</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <link rel="stylesheet" href="assets/site-ui.css">
+  <link rel="stylesheet" href="assets/statistics.css">
+  <script defer src="assets/site-ui.js"></script>
+  <script defer src="assets/statistics.js"></script>
+</head>
+<body>
+  <header id="site-header"><div class="header-inner" id="stats-brand"></div></header>
+  <main class="statistics-main">
+    <div class="page-intro">
+      <h2>Статистика корпуса</h2>
+      <a href="corpus.html">К поиску по корпусу</a>
+    </div>
+    <p id="stats-status" role="status">Загрузка статистики…</p>
+    <div id="stats-content" hidden>
+      <div class="panel stats-controls">
+        <fieldset class="stats-modes">
+          <legend>Что считать</legend>
+          <label><input type="radio" name="stats-mode" value="lemmas" checked> Леммы</label>
+          <label><input type="radio" name="stats-mode" value="glosses"> Глоссы</label>
+        </fieldset>
+        <div class="stats-selects">
+          <label>Первая выборка <select id="stats-left"></select></label>
+          <label>Вторая выборка <select id="stats-right"></select></label>
+          <label>Сортировка
+            <select id="stats-order">
+              <option value="left">По частоте в первой выборке</option>
+              <option value="right">По частоте во второй выборке</option>
+              <option value="term">По алфавиту</option>
+            </select>
+          </label>
+        </div>
+        <div class="search-row">
+          <label class="sr-only" for="stats-query">Поиск по таблице частот</label>
+          <input id="stats-query" type="search" placeholder="Лемма или глосса" spellcheck="false">
+        </div>
+      </div>
+      <p class="stats-note">Частота приведена на 1000 словоформ без знаков препинания. Одна и та же лемма или глосса учитывается один раз в каждой словоформе. Леммы с одинаковой формой сведены в одну строку.</p>
+      <p class="stats-note" id="stats-overlap" hidden>В выбранных выборках есть общие тексты.</p>
+      <table class="stats-table">
+        <caption class="sr-only">Число словоформ и нормированная частота по двум выборкам</caption>
+        <colgroup><col class="stats-term-column"><col><col></colgroup>
+        <thead>
+          <tr>
+            <th scope="col" id="stats-term">Лемма</th>
+            <th scope="col"><span id="stats-left-label"></span><small id="stats-left-size"></small></th>
+            <th scope="col"><span id="stats-right-label"></span><small id="stats-right-size"></small></th>
+          </tr>
+        </thead>
+        <tbody id="stats-rows"></tbody>
+      </table>
+      <button id="stats-more" type="button" hidden>Показать ещё</button>
+    </div>
+  </main>
+  <footer></footer>
+</body>
+</html>

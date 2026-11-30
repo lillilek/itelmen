@@ -4,9 +4,9 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1] / "docs"
 PUBLIC = {
-    "index.html", "dictionary.html", "corpus.html", "glossary.html", "texts.html",
+    "index.html", "dictionary.html", "corpus.html", "glossary.html", "texts.html", "statistics.html",
     "data/Itelmen_dict.csv", "data/examples.json", "data/glossary.csv", "data/texts.json",
-    "data/text-dialects.json",
+    "data/text-dialects.json", "data/corpus-statistics.json",
 }
 PUBLIC.update(
     path.relative_to(ROOT).as_posix()
